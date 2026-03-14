@@ -1,42 +1,87 @@
-# sv
+# AI-based Software Requirements Engineering Platform
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+SvelteKit 5 app for analyzing software requirements against IEEE 29148-style quality criteria:
 
-## Creating a project
+- Ambiguity
+- Consistency
+- Traceability
 
-If you're seeing this, you've probably already done this step. Congrats!
+The frontend submits requirement text to a server action, which calls an OpenAI-compatible backend (for example CERIT-SC) and returns structured analysis.
 
-```sh
-# create a new project
-npx sv create my-app
+## Run locally
+
+1. Install dependencies:
+
+	 ```bash
+	 npm install
+	 ```
+
+2. Configure environment variables (see "Connect to AI backend" below).
+
+3. Start development server:
+
+	 ```bash
+	 npm run dev
+	 ```
+
+4. Open the local URL shown in terminal (usually http://localhost:5173).
+
+## Useful scripts
+
+- `npm run dev` — start dev server
+- `npm run build` — production build
+- `npm run preview` — preview production build
+- `npm run check` — Svelte type checks
+- `npm run lint` — lint + format checks
+- `npm run test` — run tests
+
+## Project structure (what is where)
+
+- [src/routes/+layout.svelte](src/routes/+layout.svelte)
+	App shell (navigation/header + page container).
+
+- [src/routes/+page.svelte](src/routes/+page.svelte)
+	Main analyzer dashboard UI (textarea, analyze button, loading/result states).
+
+- [src/routes/+page.server.ts](src/routes/+page.server.ts)
+	Server action `analyze` that calls AI endpoint and normalizes JSON response.
+
+- [src/app.css](src/app.css)
+	Tailwind CSS import.
+
+- [vite.config.ts](vite.config.ts)
+	Vite config with SvelteKit + Tailwind plugin.
+
+## Connect to AI backend
+
+The server action expects an OpenAI-compatible Chat Completions endpoint.
+
+Supported env vars (checked in this order):
+
+- Endpoint: `CERIT_SC_API_URL` or `OPENAI_API_URL`
+- API key: `CERIT_SC_API_KEY` or `OPENAI_API_KEY`
+- Model (optional): `CERIT_SC_MODEL` or `OPENAI_MODEL` (fallback: `gpt-4o-mini`)
+
+Create a local `.env` file in project root:
+
+```env
+CERIT_SC_API_URL=https://your-openai-compatible-endpoint/v1/chat/completions
+CERIT_SC_API_KEY=your_secret_key
+CERIT_SC_MODEL=gpt-4o-mini
 ```
 
-To recreate this project with the same configuration:
+### Expected backend behavior
 
-```sh
-# recreate this project
-npx sv@0.12.7 create --template minimal --types ts --add prettier eslint vitest="usages:unit,component" mcp="ide:vscode+setup:local" --install npm pv258
-```
+The server sends:
 
-## Developing
+- a fixed system prompt requiring IEEE-style analysis
+- the user requirement text as the user message
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+The backend should return JSON with:
 
-```sh
-npm run dev
+- `score` (0-100)
+- `ambiguities` (string array)
+- `consistency` (string)
+- `traceability` (string)
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+If your provider wraps JSON in markdown code fences, the server already handles it.

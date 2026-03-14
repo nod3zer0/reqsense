@@ -1,0 +1,145 @@
+<script lang="ts">
+	import { applyAction, enhance } from '$app/forms';
+
+	type AnalysisResult = {
+		score: number;
+		ambiguities: string[];
+		consistency: string;
+		traceability: string;
+	};
+
+	type FormPayload = {
+		success?: boolean;
+		error?: string;
+		requirement?: string;
+		result?: AnalysisResult;
+	};
+
+	let { form } = $props<{ form?: FormPayload }>();
+
+	let phase = $state<'idle' | 'analyzing' | 'result' | 'error'>('idle');
+	let requirement = $state('');
+
+	let actionPayload = $derived((form ?? null) as FormPayload | null);
+	let result = $derived(actionPayload?.result ?? null);
+	let score = $derived(Math.max(0, Math.min(100, result?.score ?? 0)));
+
+	$effect(() => {
+		if (!actionPayload) return;
+
+		if (typeof actionPayload.requirement === 'string' && phase !== 'analyzing') {
+			requirement = actionPayload.requirement;
+		}
+
+		if (actionPayload.success && actionPayload.result) {
+			phase = 'result';
+			return;
+		}
+
+		if (actionPayload.error) {
+			phase = 'error';
+		}
+	});
+</script>
+
+<section class="mb-4">
+	<h1 class="m-0 text-[clamp(1.45rem,1.1rem+1.2vw,2rem)] leading-tight tracking-tight">
+		IEEE 29148 Requirement Quality Analyzer
+	</h1>
+	<p class="mt-2 max-w-[72ch] text-slate-700">
+		Paste a raw software requirement and receive AI-assisted feedback for ambiguity, consistency, and
+		traceability.
+	</p>
+</section>
+
+<form
+	method="POST"
+	action="?/analyze"
+	class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+	use:enhance={({ cancel }) => {
+		if (!requirement.trim()) {
+			phase = 'error';
+			cancel();
+			return;
+		}
+
+		phase = 'analyzing';
+
+		return async ({ result }) => {
+			await applyAction(result);
+		};
+	}}
+>
+	<label for="requirement" class="text-[0.95rem] font-semibold">Software requirement text</label>
+	<textarea
+		id="requirement"
+		name="requirement"
+		bind:value={requirement}
+		class="box-border min-h-[210px] w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+		placeholder="Example: The system shall generate an invoice within 2 seconds after a confirmed payment and provide an auditable transaction ID."
+		required
+	></textarea>
+
+	<div class="flex flex-wrap items-center gap-3">
+		<button
+			type="submit"
+			disabled={phase === 'analyzing'}
+			class="cursor-pointer rounded-xl border-0 bg-gradient-to-br from-blue-700 to-teal-700 px-4 py-2 text-[0.95rem] font-semibold text-white disabled:cursor-wait disabled:opacity-75"
+		>
+			{phase === 'analyzing' ? 'Analyzing…' : 'Analyze'}
+		</button>
+		<span
+			class="text-sm text-slate-700"
+			class:text-blue-700={phase === 'analyzing'}
+			class:text-teal-700={phase === 'result'}
+			class:text-red-700={phase === 'error'}
+		>
+			{phase === 'idle' && 'Ready'}
+			{phase === 'analyzing' && 'Analyzing requirement quality...'}
+			{phase === 'result' && 'Analysis complete'}
+			{phase === 'error' && 'Please resolve the issue and retry'}
+		</span>
+	</div>
+
+	{#if actionPayload?.error}
+		<p class="m-0 rounded-xl border border-red-200 bg-red-100 px-3 py-2 text-red-800">
+			{actionPayload.error}
+		</p>
+	{/if}
+</form>
+
+{#if result}
+	<section class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]">
+		<div class="mb-4 flex flex-wrap items-end justify-between gap-2">
+			<p class="m-0 text-[0.95rem] text-slate-600">Quality Score</p>
+			<p class="m-0 text-[clamp(2rem,1.5rem+2vw,2.8rem)] leading-none font-extrabold text-slate-900">
+				{score}<span class="ml-1 text-base font-semibold text-slate-600">/100</span>
+			</p>
+		</div>
+
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+			<article class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+				<h2 class="mb-2 text-base font-semibold">Ambiguity Issues</h2>
+				{#if result.ambiguities.length === 0}
+					<p class="m-0 leading-relaxed text-slate-700">No significant ambiguity detected.</p>
+				{:else}
+					<ul class="m-0 grid gap-1.5 pl-4">
+						{#each result.ambiguities as ambiguity}
+							<li class="m-0 leading-relaxed text-slate-700">{ambiguity}</li>
+						{/each}
+					</ul>
+				{/if}
+			</article>
+
+			<article class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+				<h2 class="mb-2 text-base font-semibold">Consistency Check</h2>
+				<p class="m-0 leading-relaxed text-slate-700">{result.consistency}</p>
+			</article>
+
+			<article class="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+				<h2 class="mb-2 text-base font-semibold">Traceability Suggestions</h2>
+				<p class="m-0 leading-relaxed text-slate-700">{result.traceability}</p>
+			</article>
+		</div>
+	</section>
+{/if}
