@@ -12,6 +12,18 @@ type AnalysisResult = {
 const SYSTEM_PROMPT =
 	"You are a professional Requirements Engineer. Analyze the following requirement for Ambiguity, Consistency, and Traceability based on IEEE standards. Return a JSON object with 'score', 'ambiguities' (array), 'consistency' (string), and 'traceability' (string).";
 
+const REQUEST_TIMEOUT_MS = 45_000;
+
+const resolveChatCompletionsEndpoint = (value: string): string => {
+	const endpoint = value.trim().replace(/\/+$/, '');
+
+	if (/\/chat\/completions$/i.test(endpoint)) return endpoint;
+	if (/\/v1$/i.test(endpoint)) return `${endpoint}/chat/completions`;
+	if (/\/v1\//i.test(endpoint)) return endpoint;
+
+	return `${endpoint}/v1/chat/completions`;
+};
+
 const parseJsonLike = (value: unknown): unknown => {
 	if (typeof value !== 'string') return value;
 
@@ -67,6 +79,8 @@ const analyze: Action = async ({ request, fetch }) => {
 	const endpoint = env.CERIT_SC_API_URL ?? env.OPENAI_API_URL;
 	const apiKey = env.CERIT_SC_API_KEY ?? env.OPENAI_API_KEY;
 	const model = env.CERIT_SC_MODEL ?? env.OPENAI_MODEL ?? 'gpt-4o-mini';
+	const debug = (env.CERIT_SC_DEBUG ?? '').toLowerCase() === 'true';
+	const systemPrompt = env.CERIT_SC_SYSTEM_PROMPT?.trim() || SYSTEM_PROMPT;
 
 	if (!endpoint || !apiKey) {
 		return fail(500, {
@@ -75,9 +89,24 @@ const analyze: Action = async ({ request, fetch }) => {
 		});
 	}
 
+	const targetEndpoint = resolveChatCompletionsEndpoint(endpoint);
+
+	if (debug) {
+		console.info('[analyze] request init', {
+			endpoint: targetEndpoint,
+			model,
+			timeoutMs: REQUEST_TIMEOUT_MS,
+			requirementLength: requirement.length
+		});
+	}
+
 	try {
-		const response = await fetch(endpoint, {
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+		const response = await fetch(targetEndpoint, {
 			method: 'POST',
+			signal: controller.signal,
 			headers: {
 				'Content-Type': 'application/json',
 				Authorization: `Bearer ${apiKey}`
@@ -85,17 +114,28 @@ const analyze: Action = async ({ request, fetch }) => {
 			body: JSON.stringify({
 				model,
 				temperature: 0.2,
+				stream: false,
 				response_format: { type: 'json_object' },
 				messages: [
-					{ role: 'system', content: SYSTEM_PROMPT },
+					{ role: 'system', content: systemPrompt },
 					{ role: 'user', content: requirement }
 				]
 			})
+		}).finally(() => {
+			clearTimeout(timeout);
 		});
 
 		if (!response.ok) {
+			const failureBody = await response.text();
+
+			console.error('[analyze] upstream error', {
+				status: response.status,
+				endpoint: targetEndpoint,
+				bodyPreview: failureBody.slice(0, 500)
+			});
+
 			return fail(502, {
-				error: `Analyzer endpoint failed with ${response.status}.`,
+				error: `Analyzer endpoint failed with ${response.status}. Check CERIT_SC_API_URL (expected Chat Completions endpoint) and model availability.`,
 				requirement
 			});
 		}
@@ -114,7 +154,24 @@ const analyze: Action = async ({ request, fetch }) => {
 			requirement,
 			result: normalized
 		};
-	} catch {
+	} catch (error) {
+		if (error instanceof Error && error.name === 'AbortError') {
+			console.error('[analyze] timeout', {
+				endpoint: targetEndpoint,
+				timeoutMs: REQUEST_TIMEOUT_MS
+			});
+
+			return fail(504, {
+				error: `Analyzer timed out after ${Math.round(REQUEST_TIMEOUT_MS / 1000)}s. Try a shorter requirement or retry.`,
+				requirement
+			});
+		}
+
+		console.error('[analyze] unexpected error', {
+			endpoint: targetEndpoint,
+			error
+		});
+
 		return fail(500, {
 			error: 'Unexpected error while analyzing requirement text.',
 			requirement

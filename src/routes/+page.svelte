@@ -75,7 +75,7 @@
 		id="requirement"
 		name="requirement"
 		bind:value={requirement}
-		class="box-border min-h-[210px] w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+		class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
 		placeholder="Example: The system shall generate an invoice within 2 seconds after a confirmed payment and provide an auditable transaction ID."
 		required
 	></textarea>
@@ -84,7 +84,7 @@
 		<button
 			type="submit"
 			disabled={phase === 'analyzing'}
-			class="cursor-pointer rounded-xl border-0 bg-gradient-to-br from-blue-700 to-teal-700 px-4 py-2 text-[0.95rem] font-semibold text-white disabled:cursor-wait disabled:opacity-75"
+			class="cursor-pointer rounded-xl border-0 bg-linear-to-br from-blue-700 to-teal-700 px-4 py-2 text-[0.95rem] font-semibold text-white disabled:cursor-wait disabled:opacity-75"
 		>
 			{phase === 'analyzing' ? 'Analyzing…' : 'Analyze'}
 		</button>
@@ -94,10 +94,15 @@
 			class:text-teal-700={phase === 'result'}
 			class:text-red-700={phase === 'error'}
 		>
-			{phase === 'idle' && 'Ready'}
-			{phase === 'analyzing' && 'Analyzing requirement quality...'}
-			{phase === 'result' && 'Analysis complete'}
-			{phase === 'error' && 'Please resolve the issue and retry'}
+			{#if phase === 'idle'}
+				Ready
+			{:else if phase === 'analyzing'}
+				Analyzing requirement quality...
+			{:else if phase === 'result'}
+				Analysis complete
+			{:else}
+				Please resolve the issue and retry
+			{/if}
 		</span>
 	</div>
 

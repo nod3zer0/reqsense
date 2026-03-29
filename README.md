@@ -61,14 +61,18 @@ Supported env vars (checked in this order):
 - Endpoint: `CERIT_SC_API_URL` or `OPENAI_API_URL`
 - API key: `CERIT_SC_API_KEY` or `OPENAI_API_KEY`
 - Model (optional): `CERIT_SC_MODEL` or `OPENAI_MODEL` (fallback: `gpt-4o-mini`)
+- System prompt (optional): `CERIT_SC_SYSTEM_PROMPT`
 
-Create a local `.env` file in project root:
+Create a local `.env.local` file in project root (git-ignored):
 
 ```env
 CERIT_SC_API_URL=https://your-openai-compatible-endpoint/v1/chat/completions
 CERIT_SC_API_KEY=your_secret_key
 CERIT_SC_MODEL=gpt-4o-mini
+CERIT_SC_SYSTEM_PROMPT=You are a professional Requirements Engineer...
 ```
+
+Tracked template (safe to commit): [.env.example](.env.example)
 
 ### Expected backend behavior
 
