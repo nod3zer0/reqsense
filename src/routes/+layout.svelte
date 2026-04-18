@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
+	import { resolve } from '$app/paths';
 
 	let { children } = $props();
 </script>
@@ -24,12 +25,16 @@
 				<p class="m-0 mt-0.5 text-xs text-slate-600">Software Requirements Engineering Platform</p>
 			</div>
 		</div>
-		<nav aria-label="Primary">
+		<nav aria-label="Primary" class="flex gap-2">
 			<a
-				href="/"
-				aria-current="page"
-				class="inline-block rounded-lg bg-blue-100 px-3 py-1.5 text-sm font-semibold text-blue-800 no-underline"
+				href={resolve('/')}
+				class="inline-block rounded-lg px-3 py-1.5 text-sm font-semibold no-underline bg-blue-100 text-blue-800"
 				>Analyzer</a
+			>
+			<a
+				href={resolve('/batch')}
+				class="inline-block rounded-lg px-3 py-1.5 text-sm font-semibold no-underline bg-blue-100 text-blue-800"
+				>Batch Analysis</a
 			>
 		</nav>
 	</header>

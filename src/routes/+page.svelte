@@ -64,6 +64,7 @@
 		}
 
 		phase = 'analyzing';
+		form = null;
 
 		return async ({ result }) => {
 			await applyAction(result);
@@ -129,7 +130,7 @@
 					<p class="m-0 leading-relaxed text-slate-700">No significant ambiguity detected.</p>
 				{:else}
 					<ul class="m-0 grid gap-1.5 pl-4">
-						{#each result.ambiguities as ambiguity}
+						{#each result.ambiguities as ambiguity, i (i)}
 							<li class="m-0 leading-relaxed text-slate-700">{ambiguity}</li>
 						{/each}
 					</ul>
