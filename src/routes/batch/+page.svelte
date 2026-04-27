@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
+	import Dashboard from '$lib/components/Dashboard.svelte';
 
 	type AnalysisResult = {
 		score: number;
@@ -28,6 +29,7 @@
 
 	let phase = $state<'idle' | 'analyzing' | 'result' | 'error'>('idle');
 	let inputMode = $state<'file' | 'text'>('file');
+	let viewMode = $state<'list' | 'dashboard'>('dashboard');
 
 	let actionPayload = $derived((form ?? null) as FormPayload | null);
 	let results = $derived(actionPayload?.results ?? []);
@@ -40,7 +42,9 @@
 	let sortedResults = $derived.by(() => {
 		const items = results.map((item, i) => ({ ...item, index: i + 1 }));
 		if (sortBy === 'score') {
-			items.sort((a, b) => (sortAsc ? a.result.score - b.result.score : b.result.score - a.result.score));
+			items.sort((a, b) =>
+				sortAsc ? a.result.score - b.result.score : b.result.score - a.result.score
+			);
 		} else {
 			items.sort((a, b) => (sortAsc ? a.index - b.index : b.index - a.index));
 		}
@@ -101,15 +105,21 @@
 	<div class="flex gap-2">
 		<button
 			type="button"
-			class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {inputMode === 'file' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600'}"
-			onclick={() => inputMode = 'file'}
+			class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {inputMode ===
+			'file'
+				? 'bg-blue-100 text-blue-800'
+				: 'bg-slate-100 text-slate-600'}"
+			onclick={() => (inputMode = 'file')}
 		>
 			Upload file
 		</button>
 		<button
 			type="button"
-			class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {inputMode === 'text' ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-600'}"
-			onclick={() => inputMode = 'text'}
+			class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {inputMode ===
+			'text'
+				? 'bg-blue-100 text-blue-800'
+				: 'bg-slate-100 text-slate-600'}"
+			onclick={() => (inputMode = 'text')}
 		>
 			Paste text
 		</button>
@@ -125,7 +135,9 @@
 			class="w-full rounded-xl border border-slate-300 bg-white p-2 text-slate-900"
 		/>
 	{:else}
-		<label for="requirements" class="text-[0.95rem] font-semibold">Paste requirements (one per line)</label>
+		<label for="requirements" class="text-[0.95rem] font-semibold"
+			>Paste requirements (one per line)</label
+		>
 		<textarea
 			id="requirements"
 			name="requirements"
@@ -170,115 +182,162 @@
 </form>
 
 {#if results.length > 0}
-	<!-- Summary -->
-	<section class="mt-4 grid grid-cols-3 gap-3">
-		<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
-			<p class="m-0 text-sm text-slate-600">Aggregate Score</p>
-			<p class="m-0 text-3xl font-extrabold text-slate-900">{aggregateScore}<span class="ml-1 text-base font-semibold text-slate-600">/100</span></p>
+	<!-- View Mode Toggle -->
+	<div class="mt-8 flex items-center justify-between">
+		<h2 class="text-lg font-semibold text-slate-800">Analysis Insights</h2>
+		<div class="flex gap-1 rounded-xl bg-slate-100 p-1">
+			<button
+				type="button"
+				class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
+				'dashboard'
+					? 'bg-white text-blue-700 shadow-sm'
+					: 'text-slate-500 hover:text-slate-700'}"
+				onclick={() => (viewMode = 'dashboard')}
+			>
+				Dashboard
+			</button>
+			<button
+				type="button"
+				class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
+				'list'
+					? 'bg-white text-blue-700 shadow-sm'
+					: 'text-slate-500 hover:text-slate-700'}"
+				onclick={() => (viewMode = 'list')}
+			>
+				Requirements
+			</button>
 		</div>
-		<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
-			<p class="m-0 text-sm text-slate-600">Requirements</p>
-			<p class="m-0 text-3xl font-extrabold text-slate-900">{actionPayload?.totalRequirements ?? 0}</p>
-		</div>
-		<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
-			<p class="m-0 text-sm text-slate-600">Ambiguity Issues</p>
-			<p class="m-0 text-3xl font-extrabold text-red-600">{actionPayload?.totalAmbiguities ?? 0}</p>
-		</div>
-	</section>
+	</div>
 
-	<!-- Results table -->
-	<section class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]">
-		<h2 class="mb-3 text-lg font-semibold">Results</h2>
-		<div class="overflow-x-auto">
-			<table class="w-full border-collapse text-sm">
-				<thead>
-					<tr class="border-b border-slate-200 text-left">
-						<th class="w-8 px-2 py-2"></th>
-						<th
-							class="cursor-pointer px-3 py-2 font-semibold text-slate-600 hover:text-slate-900"
-							onclick={() => toggleSort('index')}
-						>
-							# {sortBy === 'index' ? (sortAsc ? '▲' : '▼') : ''}
-						</th>
-						<th class="px-3 py-2 font-semibold text-slate-600">Requirement</th>
-						<th
-							class="cursor-pointer px-3 py-2 font-semibold text-slate-600 hover:text-slate-900"
-							onclick={() => toggleSort('score')}
-						>
-							Score {sortBy === 'score' ? (sortAsc ? '▲' : '▼') : ''}
-						</th>
-						<th class="px-3 py-2 font-semibold text-slate-600">Issues</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each sortedResults as item (item.index)}
-						{@const isOpen = expanded.has(item.index)}
-						<tr
-							class="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
-							onclick={() => toggleRow(item.index)}
-						>
-							<td class="px-2 py-2 text-slate-400 select-none">{isOpen ? '▼' : '▶'}</td>
-							<td class="px-3 py-2 text-slate-500">{item.index}</td>
-							<td class="max-w-md px-3 py-2">
-								<p class="m-0 {isOpen ? '' : 'line-clamp-2'}">{item.requirement}</p>
-							</td>
-							<td class="px-3 py-2">
-								<span
-									class="inline-block rounded-full px-2 py-0.5 text-xs font-bold
-									{item.result.score >= 70 ? 'bg-green-100 text-green-800' :
-									 item.result.score >= 40 ? 'bg-yellow-100 text-yellow-800' :
-									 'bg-red-100 text-red-800'}"
-								>
-									{item.result.score}
-								</span>
-							</td>
-							<td class="px-3 py-2 text-slate-600">
-								{item.result.ambiguities.length} ambiguities
-							</td>
+	{#if viewMode === 'dashboard'}
+		<section class="mt-4">
+			<Dashboard items={results} />
+		</section>
+	{:else}
+		<!-- Summary -->
+		<section class="mt-4 grid grid-cols-3 gap-3">
+			<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
+				<p class="m-0 text-sm text-slate-600">Aggregate Score</p>
+				<p class="m-0 text-3xl font-extrabold text-slate-900">
+					{aggregateScore}<span class="ml-1 text-base font-semibold text-slate-600">/100</span>
+				</p>
+			</div>
+			<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
+				<p class="m-0 text-sm text-slate-600">Requirements</p>
+				<p class="m-0 text-3xl font-extrabold text-slate-900">
+					{actionPayload?.totalRequirements ?? 0}
+				</p>
+			</div>
+			<div class="rounded-2xl border border-slate-200 bg-white/85 p-4 text-center">
+				<p class="m-0 text-sm text-slate-600">Ambiguity Issues</p>
+				<p class="m-0 text-3xl font-extrabold text-red-600">
+					{actionPayload?.totalAmbiguities ?? 0}
+				</p>
+			</div>
+		</section>
+
+		<!-- Results table -->
+		<section
+			class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+		>
+			<h2 class="mb-3 text-lg font-semibold">Results</h2>
+			<div class="overflow-x-auto">
+				<table class="w-full border-collapse text-sm">
+					<thead>
+						<tr class="border-b border-slate-200 text-left">
+							<th class="w-8 px-2 py-2"></th>
+							<th
+								class="cursor-pointer px-3 py-2 font-semibold text-slate-600 hover:text-slate-900"
+								onclick={() => toggleSort('index')}
+							>
+								# {sortBy === 'index' ? (sortAsc ? '▲' : '▼') : ''}
+							</th>
+							<th class="px-3 py-2 font-semibold text-slate-600">Requirement</th>
+							<th
+								class="cursor-pointer px-3 py-2 font-semibold text-slate-600 hover:text-slate-900"
+								onclick={() => toggleSort('score')}
+							>
+								Score {sortBy === 'score' ? (sortAsc ? '▲' : '▼') : ''}
+							</th>
+							<th class="px-3 py-2 font-semibold text-slate-600">Issues</th>
 						</tr>
-						{#if isOpen}
-							<tr class="border-b border-slate-100 bg-slate-50/60">
-								<td></td>
-								<td colspan="4" class="px-3 py-3">
-									<div class="grid gap-3 md:grid-cols-3">
-										<div class="rounded-xl border border-slate-200 bg-white p-3">
-											<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Ambiguity Issues</h3>
-											{#if item.result.ambiguities.length === 0}
-												<p class="m-0 text-sm text-slate-600">No significant ambiguity detected.</p>
-											{:else}
-												<ul class="m-0 grid gap-1 pl-4">
-													{#each item.result.ambiguities as a, i (i)}
-														<li class="text-sm text-slate-700">{a}</li>
-													{/each}
-												</ul>
-											{/if}
-										</div>
-										<div class="rounded-xl border border-slate-200 bg-white p-3">
-											<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Consistency</h3>
-											<p class="m-0 text-sm text-slate-700">{item.result.consistency}</p>
-										</div>
-										<div class="rounded-xl border border-slate-200 bg-white p-3">
-											<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Traceability</h3>
-											<p class="m-0 text-sm text-slate-700">{item.result.traceability}</p>
-										</div>
-									</div>
+					</thead>
+					<tbody>
+						{#each sortedResults as item (item.index)}
+							{@const isOpen = expanded.has(item.index)}
+							<tr
+								class="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+								onclick={() => toggleRow(item.index)}
+							>
+								<td class="px-2 py-2 text-slate-400 select-none">{isOpen ? '▼' : '▶'}</td>
+								<td class="px-3 py-2 text-slate-500">{item.index}</td>
+								<td class="max-w-md px-3 py-2">
+									<p class="m-0 {isOpen ? '' : 'line-clamp-2'}">{item.requirement}</p>
+								</td>
+								<td class="px-3 py-2">
+									<span
+										class="inline-block rounded-full px-2 py-0.5 text-xs font-bold
+									{item.result.score >= 70
+											? 'bg-green-100 text-green-800'
+											: item.result.score >= 40
+												? 'bg-yellow-100 text-yellow-800'
+												: 'bg-red-100 text-red-800'}"
+									>
+										{item.result.score}
+									</span>
+								</td>
+								<td class="px-3 py-2 text-slate-600">
+									{item.result.ambiguities.length} ambiguities
 								</td>
 							</tr>
-						{/if}
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
-
-	{#if actionPayload?.errors}
-		<section class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
-			<h2 class="mb-2 text-base font-semibold text-red-800">Errors during analysis</h2>
-			<ul class="m-0 pl-4">
-				{#each actionPayload.errors as err, i (i)}
-					<li class="text-sm text-red-700">{err}</li>
-				{/each}
-			</ul>
+							{#if isOpen}
+								<tr class="border-b border-slate-100 bg-slate-50/60">
+									<td></td>
+									<td colspan="4" class="px-3 py-3">
+										<div class="grid gap-3 md:grid-cols-3">
+											<div class="rounded-xl border border-slate-200 bg-white p-3">
+												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">
+													Ambiguity Issues
+												</h3>
+												{#if item.result.ambiguities.length === 0}
+													<p class="m-0 text-sm text-slate-600">
+														No significant ambiguity detected.
+													</p>
+												{:else}
+													<ul class="m-0 grid gap-1 pl-4">
+														{#each item.result.ambiguities as a, i (i)}
+															<li class="text-sm text-slate-700">{a}</li>
+														{/each}
+													</ul>
+												{/if}
+											</div>
+											<div class="rounded-xl border border-slate-200 bg-white p-3">
+												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Consistency</h3>
+												<p class="m-0 text-sm text-slate-700">{item.result.consistency}</p>
+											</div>
+											<div class="rounded-xl border border-slate-200 bg-white p-3">
+												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Traceability</h3>
+												<p class="m-0 text-sm text-slate-700">{item.result.traceability}</p>
+											</div>
+										</div>
+									</td>
+								</tr>
+							{/if}
+						{/each}
+					</tbody>
+				</table>
+			</div>
 		</section>
+
+		{#if actionPayload?.errors}
+			<section class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
+				<h2 class="mb-2 text-base font-semibold text-red-800">Errors during analysis</h2>
+				<ul class="m-0 pl-4">
+					{#each actionPayload.errors as err, i (i)}
+						<li class="text-sm text-red-700">{err}</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 	{/if}
 {/if}
