@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Dashboard from '$lib/components/Dashboard.svelte';
+	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
 	import type { AmbiguityIssue, AnalysisResult, BatchItem } from '$lib/types';
 
@@ -195,27 +196,45 @@
 	<!-- View Mode Toggle -->
 	<div class="mt-8 flex items-center justify-between">
 		<h2 class="text-lg font-semibold text-slate-800">Analysis Insights</h2>
-		<div class="flex gap-1 rounded-xl bg-slate-100 p-1">
-			<button
-				type="button"
-				class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
-				'dashboard'
-					? 'bg-white text-blue-700 shadow-sm'
-					: 'text-slate-500 hover:text-slate-700'}"
-				onclick={() => (viewMode = 'dashboard')}
-			>
-				Dashboard
-			</button>
-			<button
-				type="button"
-				class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
-				'list'
-					? 'bg-white text-blue-700 shadow-sm'
-					: 'text-slate-500 hover:text-slate-700'}"
-				onclick={() => (viewMode = 'list')}
-			>
-				Requirements
-			</button>
+		<div class="flex gap-2">
+			<div class="flex gap-1 rounded-xl bg-slate-100 p-1">
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
+					'dashboard'
+						? 'bg-white text-blue-700 shadow-sm'
+						: 'text-slate-500 hover:text-slate-700'}"
+					onclick={() => (viewMode = 'dashboard')}
+				>
+					Dashboard
+				</button>
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-4 py-1.5 text-sm font-bold transition-all {viewMode ===
+					'list'
+						? 'bg-white text-blue-700 shadow-sm'
+						: 'text-slate-500 hover:text-slate-700'}"
+					onclick={() => (viewMode = 'list')}
+				>
+					Requirements
+				</button>
+			</div>
+			<div class="flex gap-1 rounded-xl bg-slate-100 p-1">
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-blue-700 hover:shadow-sm"
+					onclick={() => exportToJSON(results)}
+				>
+					Export JSON
+				</button>
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-blue-700 hover:shadow-sm"
+					onclick={() => exportToMarkdown(results)}
+				>
+					Export MD
+				</button>
+			</div>
 		</div>
 	</div>
 

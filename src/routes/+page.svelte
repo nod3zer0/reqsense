@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
+	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
 	import type { AmbiguityIssue, AnalysisResult } from '$lib/types';
 
@@ -133,13 +134,39 @@
 	<section
 		class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
 	>
-		<div class="mb-4 flex flex-wrap items-end justify-between gap-2">
-			<p class="m-0 text-[0.95rem] text-slate-600">Quality Score</p>
-			<p
-				class="m-0 text-[clamp(2rem,1.5rem+2vw,2.8rem)] leading-none font-extrabold text-slate-900"
-			>
-				{score}<span class="ml-1 text-base font-semibold text-slate-600">/100</span>
-			</p>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-4">
+			<div class="flex flex-wrap items-end gap-2">
+				<p class="m-0 text-[0.95rem] text-slate-600 leading-none">Quality Score</p>
+				<p
+					class="m-0 text-[clamp(2rem,1.5rem+2vw,2.8rem)] leading-none font-extrabold text-slate-900"
+				>
+					{score}<span class="ml-1 text-base font-semibold text-slate-600">/100</span>
+				</p>
+			</div>
+			<div class="flex gap-1 rounded-xl bg-slate-100 p-1">
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-blue-700 hover:shadow-sm"
+					onclick={() =>
+						exportToJSON({
+							requirement: actionPayload?.requirement ?? '',
+							result: result!
+						})}
+				>
+					Export JSON
+				</button>
+				<button
+					type="button"
+					class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-white hover:text-blue-700 hover:shadow-sm"
+					onclick={() =>
+						exportToMarkdown({
+							requirement: actionPayload?.requirement ?? '',
+							result: result!
+						})}
+				>
+					Export MD
+				</button>
+			</div>
 		</div>
 
 		<div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
