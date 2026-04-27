@@ -296,7 +296,9 @@
 												{:else}
 													<div class="grid gap-2">
 														{#each item.result.ambiguities as a, i (i)}
-															<div class="rounded-lg border border-slate-100 bg-slate-50/50 p-2 text-sm">
+															<div
+																class="rounded-lg border border-slate-100 bg-slate-50/50 p-2 text-sm"
+															>
 																<p class="m-0 font-medium text-slate-900">{a.issue}</p>
 																<p class="mt-1 mb-0 flex items-start gap-1.5 text-slate-600">
 																	<span class="mt-0.5 inline-block text-blue-600">
@@ -309,10 +311,13 @@
 																			stroke="currentColor"
 																			stroke-width="2.5"
 																			stroke-linecap="round"
-																			stroke-linejoin="round"
-																		><path d="m9 18 6-6-6-6" /></svg>
+																			stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg
+																		>
 																	</span>
-																	<span>{a.suggestion}</span>
+																	<span
+																		><strong class="text-blue-700">Suggestion:</strong>
+																		{a.suggestion}</span
+																	>
 																</p>
 															</div>
 														{/each}

@@ -146,7 +146,10 @@
 											stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg
 										>
 									</span>
-									<p class="m-0 leading-relaxed">{a.suggestion}</p>
+									<p class="m-0 leading-relaxed">
+										<strong class="text-blue-700">Suggestion:</strong>
+										{a.suggestion}
+									</p>
 								</div>
 							</div>
 						{/each}
