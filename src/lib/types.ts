@@ -8,6 +8,7 @@ export type AnalysisResult = {
 	ambiguities: AmbiguityIssue[];
 	consistency: string;
 	traceability: string;
+	rewriteSuggestion?: string;
 };
 
 export type BatchItem = {

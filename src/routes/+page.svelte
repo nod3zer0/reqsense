@@ -14,6 +14,7 @@
 
 	let phase = $state<'idle' | 'analyzing' | 'result' | 'error'>('idle');
 	let requirement = $state('');
+	let rewriteThreshold = $state(65);
 
 	let actionPayload = $derived((form ?? null) as FormPayload | null);
 	let result = $derived(actionPayload?.result ?? null);
@@ -66,6 +67,25 @@
 		};
 	}}
 >
+	<div class="grid gap-2">
+		<label for="threshold" class="text-[0.95rem] font-semibold">
+			Rewrite Threshold: <span class="text-blue-700">{rewriteThreshold}</span>
+		</label>
+		<p class="m-0 text-xs text-slate-500">
+			If the quality score falls below this value, a rewrite will be suggested.
+		</p>
+		<input
+			id="threshold"
+			name="threshold"
+			type="range"
+			min="0"
+			max="100"
+			step="5"
+			bind:value={rewriteThreshold}
+			class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
+		/>
+	</div>
+
 	<label for="requirement" class="text-[0.95rem] font-semibold">Software requirement text</label>
 	<textarea
 		id="requirement"
@@ -167,5 +187,27 @@
 				<p class="m-0 leading-relaxed text-slate-700">{result.traceability}</p>
 			</article>
 		</div>
+
+		{#if result.rewriteSuggestion}
+			<div class="mt-4 rounded-2xl border border-blue-200 bg-blue-50/30 p-4">
+				<h2 class="mb-3 text-base font-bold text-blue-900 uppercase tracking-wide">
+					Suggested Rewrite (Comparison)
+				</h2>
+				<div class="grid gap-4 md:grid-cols-2">
+					<div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+						<p class="mb-1 text-[10px] font-bold uppercase text-slate-400">Original</p>
+						<p class="m-0 text-sm leading-relaxed text-slate-600 italic">
+							{actionPayload?.requirement}
+						</p>
+					</div>
+					<div class="rounded-xl border border-blue-200 bg-blue-50 p-3 shadow-sm">
+						<p class="mb-1 text-[10px] font-bold uppercase text-blue-500">Suggested Rewrite</p>
+						<p class="m-0 text-sm font-medium leading-relaxed text-slate-900">
+							{result.rewriteSuggestion}
+						</p>
+					</div>
+				</div>
+			</div>
+		{/if}
 	</section>
 {/if}

@@ -27,6 +27,7 @@ Your task:
      - "suggestion" (string): a concrete suggestion on how to fix the ambiguity to make it a better requirement.
    - "consistency" (string): consistency feedback
    - "traceability" (string): traceability feedback
+   - "rewriteSuggestion" (string, optional): if the score is below 80, provide a fully rewritten version of the requirement that addresses all identified issues and follows best practices.
 
 Return ONLY valid JSON. Example format:
 {
@@ -92,10 +93,13 @@ const batch: Action = async ({ request, fetch: fetchFn }) => {
 		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
 	}
 
+	const threshold = Number(formData.get('threshold') ?? config.rewriteThreshold);
+	const dynamicSystemPrompt = BATCH_SYSTEM_PROMPT.replace('below 65', `below ${threshold}`);
+
 	const result = await callChatCompletion({
 		fetchFn,
 		config,
-		systemPrompt: BATCH_SYSTEM_PROMPT,
+		systemPrompt: dynamicSystemPrompt,
 		userContent: rawText,
 		timeoutMs: REQUEST_TIMEOUT_MS
 	});
@@ -127,7 +131,7 @@ const batch: Action = async ({ request, fetch: fetchFn }) => {
 		return {
 			requirement:
 				typeof entry.requirement === 'string' ? entry.requirement : 'Unknown requirement',
-			result: normalizeResult(entry)
+			result: normalizeResult(entry, threshold)
 		};
 	});
 

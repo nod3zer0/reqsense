@@ -20,6 +20,7 @@
 	let phase = $state<'idle' | 'analyzing' | 'result' | 'error'>('idle');
 	let inputMode = $state<'file' | 'text'>('file');
 	let viewMode = $state<'list' | 'dashboard'>('dashboard');
+	let rewriteThreshold = $state(80);
 
 	let actionPayload = $derived((form ?? null) as FormPayload | null);
 	let results = $derived(actionPayload?.results ?? []);
@@ -113,6 +114,25 @@
 		>
 			Paste text
 		</button>
+	</div>
+
+	<div class="grid gap-2">
+		<label for="threshold" class="text-[0.95rem] font-semibold">
+			Rewrite Threshold: <span class="text-blue-700">{rewriteThreshold}</span>
+		</label>
+		<p class="m-0 text-xs text-slate-500">
+			Requirements scoring below this value will receive an automated rewrite suggestion.
+		</p>
+		<input
+			id="threshold"
+			name="threshold"
+			type="range"
+			min="0"
+			max="100"
+			step="5"
+			bind:value={rewriteThreshold}
+			class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
+		/>
 	</div>
 
 	{#if inputMode === 'file'}
@@ -333,6 +353,32 @@
 												<p class="m-0 text-sm text-slate-700">{item.result.traceability}</p>
 											</div>
 										</div>
+
+										{#if item.result.rewriteSuggestion}
+											<div class="mt-3 rounded-xl border border-blue-200 bg-blue-50/30 p-3">
+												<h3 class="mb-2 text-sm font-bold text-blue-900 uppercase tracking-wide">
+													Suggested Rewrite (Comparison)
+												</h3>
+												<div class="grid gap-3 md:grid-cols-2">
+													<div class="rounded-lg border border-slate-200 bg-white p-2.5">
+														<p class="mb-1 text-[10px] font-bold uppercase text-slate-400">
+															Original
+														</p>
+														<p class="m-0 text-sm text-slate-600 italic">
+															{item.requirement}
+														</p>
+													</div>
+													<div class="rounded-lg border border-blue-200 bg-blue-50 p-2.5 shadow-xs">
+														<p class="mb-1 text-[10px] font-bold uppercase text-blue-500">
+															Suggested Rewrite
+														</p>
+														<p class="m-0 text-sm font-medium text-slate-900">
+															{item.result.rewriteSuggestion}
+														</p>
+													</div>
+												</div>
+											</div>
+										{/if}
 									</td>
 								</tr>
 							{/if}

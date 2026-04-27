@@ -7,14 +7,17 @@ export type AnalyzerConfig = {
 	endpoint: string;
 	apiKey: string;
 	model: string;
+	rewriteThreshold: number;
 };
 
 export const getAnalyzerConfig = (): AnalyzerConfig | null => {
 	const endpoint = env.CERIT_SC_API_URL ?? env.OPENAI_API_URL;
 	const apiKey = env.CERIT_SC_API_KEY ?? env.OPENAI_API_KEY;
 	const model = env.CERIT_SC_MODEL ?? env.OPENAI_MODEL ?? 'gpt-4o-mini';
+	const rewriteThreshold = Number(env.REWRITE_THRESHOLD ?? '65');
+
 	if (!endpoint || !apiKey) return null;
-	return { endpoint, apiKey, model };
+	return { endpoint, apiKey, model, rewriteThreshold };
 };
 
 export const resolveChatCompletionsEndpoint = (value: string): string => {
@@ -44,7 +47,7 @@ export const parseJsonLike = (value: unknown): unknown => {
 	}
 };
 
-export const normalizeResult = (value: unknown): AnalysisResult => {
+export const normalizeResult = (value: unknown, threshold?: number): AnalysisResult => {
 	const input = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 	const rawScore = Number(input.score);
 	const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
@@ -71,7 +74,15 @@ export const normalizeResult = (value: unknown): AnalysisResult => {
 			? input.traceability
 			: 'No traceability feedback returned.';
 
-	return { score, ambiguities, consistency, traceability };
+	let rewriteSuggestion =
+		typeof input.rewriteSuggestion === 'string' ? input.rewriteSuggestion : undefined;
+
+	// Enforce threshold: only keep the suggestion if the score is strictly below the threshold
+	if (threshold !== undefined && score >= threshold) {
+		rewriteSuggestion = undefined;
+	}
+
+	return { score, ambiguities, consistency, traceability, rewriteSuggestion };
 };
 
 export type ChatCompletionOptions = {

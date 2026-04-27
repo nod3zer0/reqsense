@@ -9,7 +9,7 @@ import {
 } from '$lib/server/ai';
 
 const SYSTEM_PROMPT =
-	"You are a professional Requirements Engineer. Analyze the following requirement for Ambiguity, Consistency, and Traceability based on IEEE standards. Return a JSON object with 'score', 'ambiguities' (array of objects with 'issue' and 'suggestion'), 'consistency' (string), and 'traceability' (string).";
+	"You are a professional Requirements Engineer. Analyze the following requirement for Ambiguity, Consistency, and Traceability based on IEEE standards. Return a JSON object with 'score', 'ambiguities' (array of objects with 'issue' and 'suggestion'), 'consistency' (string), 'traceability' (string), and an optional 'rewriteSuggestion' (string) if the score is below 80.";
 
 const REQUEST_TIMEOUT_MS = 45_000;
 
@@ -32,12 +32,14 @@ const analyze: Action = async ({ request, fetch }) => {
 		});
 	}
 
-	const systemPrompt = env.CERIT_SC_SYSTEM_PROMPT?.trim() || SYSTEM_PROMPT;
+	const threshold = Number(formData.get('threshold') ?? config.rewriteThreshold);
+	const baseSystemPrompt = env.CERIT_SC_SYSTEM_PROMPT?.trim() || SYSTEM_PROMPT;
+	const dynamicSystemPrompt = baseSystemPrompt.replace('below 65', `below ${threshold}`);
 
 	const result = await callChatCompletion({
 		fetchFn: fetch,
 		config,
-		systemPrompt,
+		systemPrompt: dynamicSystemPrompt,
 		userContent: requirement,
 		timeoutMs: REQUEST_TIMEOUT_MS,
 		jsonResponseFormat: true
@@ -60,7 +62,7 @@ const analyze: Action = async ({ request, fetch }) => {
 		});
 	}
 
-	const normalized = normalizeResult(parseJsonLike(result.content));
+	const normalized = normalizeResult(parseJsonLike(result.content), threshold);
 
 	return {
 		success: true,
