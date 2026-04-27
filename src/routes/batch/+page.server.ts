@@ -22,7 +22,9 @@ Your task:
 3. Return a JSON object with a "requirements" array. Each element must have:
    - "requirement" (string): the original requirement text
    - "score" (number 0-100): overall quality score
-   - "ambiguities" (array of strings): identified ambiguity issues
+   - "ambiguities" (array of objects): identified ambiguity issues. Each object must have:
+     - "issue" (string): the identified ambiguity issue
+     - "suggestion" (string): a concrete suggestion on how to fix the ambiguity to make it a better requirement.
    - "consistency" (string): consistency feedback
    - "traceability" (string): traceability feedback
 
@@ -32,7 +34,9 @@ Return ONLY valid JSON. Example format:
     {
       "requirement": "The system shall...",
       "score": 75,
-      "ambiguities": ["issue 1"],
+      "ambiguities": [
+        { "issue": "vague term 'efficiently'", "suggestion": "Specify exact performance metrics, e.g., 'within 2 seconds'." }
+      ],
       "consistency": "feedback",
       "traceability": "feedback"
     }

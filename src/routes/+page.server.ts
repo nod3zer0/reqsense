@@ -9,7 +9,7 @@ import {
 } from '$lib/server/ai';
 
 const SYSTEM_PROMPT =
-	"You are a professional Requirements Engineer. Analyze the following requirement for Ambiguity, Consistency, and Traceability based on IEEE standards. Return a JSON object with 'score', 'ambiguities' (array), 'consistency' (string), and 'traceability' (string).";
+	"You are a professional Requirements Engineer. Analyze the following requirement for Ambiguity, Consistency, and Traceability based on IEEE standards. Return a JSON object with 'score', 'ambiguities' (array of objects with 'issue' and 'suggestion'), 'consistency' (string), and 'traceability' (string).";
 
 const REQUEST_TIMEOUT_MS = 45_000;
 

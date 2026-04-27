@@ -3,17 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import Dashboard from '$lib/components/Dashboard.svelte';
 
-	type AnalysisResult = {
-		score: number;
-		ambiguities: string[];
-		consistency: string;
-		traceability: string;
-	};
-
-	type BatchItem = {
-		requirement: string;
-		result: AnalysisResult;
-	};
+	import type { AmbiguityIssue, AnalysisResult, BatchItem } from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
@@ -304,11 +294,29 @@
 														No significant ambiguity detected.
 													</p>
 												{:else}
-													<ul class="m-0 grid gap-1 pl-4">
+													<div class="grid gap-2">
 														{#each item.result.ambiguities as a, i (i)}
-															<li class="text-sm text-slate-700">{a}</li>
+															<div class="rounded-lg border border-slate-100 bg-slate-50/50 p-2 text-sm">
+																<p class="m-0 font-medium text-slate-900">{a.issue}</p>
+																<p class="mt-1 mb-0 flex items-start gap-1.5 text-slate-600">
+																	<span class="mt-0.5 inline-block text-blue-600">
+																		<svg
+																			xmlns="http://www.w3.org/2000/svg"
+																			width="14"
+																			height="14"
+																			viewBox="0 0 24 24"
+																			fill="none"
+																			stroke="currentColor"
+																			stroke-width="2.5"
+																			stroke-linecap="round"
+																			stroke-linejoin="round"
+																		><path d="m9 18 6-6-6-6" /></svg>
+																	</span>
+																	<span>{a.suggestion}</span>
+																</p>
+															</div>
 														{/each}
-													</ul>
+													</div>
 												{/if}
 											</div>
 											<div class="rounded-xl border border-slate-200 bg-white p-3">

@@ -1,11 +1,7 @@
 import { env } from '$env/dynamic/private';
+import type { AnalysisResult, AmbiguityIssue } from '$lib/types';
 
-export type AnalysisResult = {
-	score: number;
-	ambiguities: string[];
-	consistency: string;
-	traceability: string;
-};
+export type { AnalysisResult, AmbiguityIssue };
 
 export type AnalyzerConfig = {
 	endpoint: string;
@@ -54,7 +50,18 @@ export const normalizeResult = (value: unknown): AnalysisResult => {
 	const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
 
 	const ambiguities = Array.isArray(input.ambiguities)
-		? input.ambiguities.map((item) => String(item)).filter(Boolean)
+		? input.ambiguities
+				.map((item) => {
+					if (typeof item === 'string') {
+						return { issue: item, suggestion: 'No suggestion provided.' };
+					}
+					const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+					return {
+						issue: String(obj.issue ?? obj.ambiguity ?? 'Unknown ambiguity'),
+						suggestion: String(obj.suggestion ?? 'No suggestion provided.')
+					};
+				})
+				.filter((a) => a.issue)
 		: [];
 
 	const consistency =

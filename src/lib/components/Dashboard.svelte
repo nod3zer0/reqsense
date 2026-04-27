@@ -4,17 +4,7 @@
 
 	Chart.register(...registerables);
 
-	interface AnalysisResult {
-		score: number;
-		ambiguities: string[];
-		consistency: string;
-		traceability: string;
-	}
-
-	interface BatchItem {
-		requirement: string;
-		result: AnalysisResult;
-	}
+	import type { AmbiguityIssue, AnalysisResult, BatchItem } from '$lib/types';
 
 	let { items = [] } = $props<{ items: BatchItem[] }>();
 

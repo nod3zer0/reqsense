@@ -1,12 +1,7 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
 
-	type AnalysisResult = {
-		score: number;
-		ambiguities: string[];
-		consistency: string;
-		traceability: string;
-	};
+	import type { AmbiguityIssue, AnalysisResult } from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
@@ -47,8 +42,8 @@
 		IEEE 29148 Requirement Quality Analyzer
 	</h1>
 	<p class="mt-2 max-w-[72ch] text-slate-700">
-		Paste a raw software requirement and receive AI-assisted feedback for ambiguity, consistency, and
-		traceability.
+		Paste a raw software requirement and receive AI-assisted feedback for ambiguity, consistency,
+		and traceability.
 	</p>
 </section>
 
@@ -115,10 +110,14 @@
 </form>
 
 {#if result}
-	<section class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]">
+	<section
+		class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+	>
 		<div class="mb-4 flex flex-wrap items-end justify-between gap-2">
 			<p class="m-0 text-[0.95rem] text-slate-600">Quality Score</p>
-			<p class="m-0 text-[clamp(2rem,1.5rem+2vw,2.8rem)] leading-none font-extrabold text-slate-900">
+			<p
+				class="m-0 text-[clamp(2rem,1.5rem+2vw,2.8rem)] leading-none font-extrabold text-slate-900"
+			>
 				{score}<span class="ml-1 text-base font-semibold text-slate-600">/100</span>
 			</p>
 		</div>
@@ -129,11 +128,29 @@
 				{#if result.ambiguities.length === 0}
 					<p class="m-0 leading-relaxed text-slate-700">No significant ambiguity detected.</p>
 				{:else}
-					<ul class="m-0 grid gap-1.5 pl-4">
-						{#each result.ambiguities as ambiguity, i (i)}
-							<li class="m-0 leading-relaxed text-slate-700">{ambiguity}</li>
+					<div class="grid gap-2">
+						{#each result.ambiguities as a, i (i)}
+							<div class="rounded-lg border border-slate-200 bg-white p-2.5 text-sm shadow-xs">
+								<p class="m-0 font-semibold text-slate-900">{a.issue}</p>
+								<div class="mt-1.5 flex items-start gap-2 text-slate-600">
+									<span class="mt-0.5 inline-block shrink-0 text-blue-600">
+										<svg
+											xmlns="http://www.w3.org/2000/svg"
+											width="14"
+											height="14"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.5"
+											stroke-linecap="round"
+											stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg
+										>
+									</span>
+									<p class="m-0 leading-relaxed">{a.suggestion}</p>
+								</div>
+							</div>
 						{/each}
-					</ul>
+					</div>
 				{/if}
 			</article>
 
