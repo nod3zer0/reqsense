@@ -3,6 +3,7 @@
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
 	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
+	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
@@ -16,7 +17,8 @@
 		EARSAnalysis,
 		GeneratedRequirement,
 		Operation,
-		TestCaseSet
+		TestCaseSet,
+		ContradictionPair
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -35,6 +37,8 @@
 		classifications?: Classification[];
 		// ears
 		earsAnalysis?: EARSAnalysis[];
+		// contradictions
+		contradictions?: ContradictionPair[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -52,6 +56,7 @@
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 	let classifications = $derived(actionPayload?.classifications ?? []);
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
+	let contradictions = $derived(actionPayload?.contradictions ?? []);
 	let score = $derived(Math.max(0, Math.min(100, analyzeResult?.score ?? 0)));
 
 	$effect(() => {
@@ -314,7 +319,7 @@
 			<ClassificationTable items={classifications} />
 		</div>
 	{/if}
-{:else}
+{:else if operation === 'ears'}
 	<form
 		method="POST"
 		action="?/ears"
@@ -359,6 +364,53 @@
 	{#if earsAnalysis.length > 0}
 		<div class="mt-4">
 			<EARSTable items={earsAnalysis} />
+		</div>
+	{/if}
+{:else}
+	<form
+		method="POST"
+		action="?/contradictions"
+		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+		use:enhance={({ cancel }) => {
+			if (!requirement.trim()) {
+				phase = 'error';
+				cancel();
+				return;
+			}
+
+			phase = 'busy';
+			form = null;
+
+			return async ({ result }) => {
+				await applyAction(result);
+			};
+		}}
+	>
+		<label for="requirement" class="text-[0.95rem] font-semibold"
+			>Software requirement(s) text</label
+		>
+		<textarea
+			id="requirement"
+			name="requirement"
+			bind:value={requirement}
+			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+			placeholder="Example: The system shall process transactions immediately. The system shall batch process transactions overnight."
+			required
+		></textarea>
+
+		<FormFooter
+			{phase}
+			submitLabel="Detect Contradictions"
+			busyLabel="Analyzing..."
+			statusBusy="Scanning for logical conflicts..."
+			statusResult={contradictions.length > 0 ? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}` : 'No contradictions found'}
+			error={actionPayload?.error}
+		/>
+	</form>
+
+	{#if phase === 'result'}
+		<div class="mt-4">
+			<ContradictionsTable items={contradictions} />
 		</div>
 	{/if}
 {/if}

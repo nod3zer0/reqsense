@@ -8,6 +8,7 @@
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
 	import OperationTabs from '$lib/components/OperationTabs.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
@@ -19,7 +20,8 @@
 		EARSAnalysis,
 		GeneratedRequirement,
 		Operation,
-		TestCaseSet
+		TestCaseSet,
+		ContradictionPair
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -40,6 +42,8 @@
 		classifications?: Classification[];
 		// ears
 		earsAnalysis?: EARSAnalysis[];
+		// contradictions
+		contradictions?: ContradictionPair[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -57,6 +61,7 @@
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 	let classifications = $derived(actionPayload?.classifications ?? []);
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
+	let contradictions = $derived(actionPayload?.contradictions ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -121,7 +126,9 @@
 					? 'Generate Test Cases'
 					: operation === 'ears'
 						? 'Check EARS Compliance'
-						: 'Classify All'
+						: operation === 'contradictions'
+							? 'Detect Contradictions'
+							: 'Classify All'
 	);
 	let busyButtonLabel = $derived(
 		operation === 'analyze'
@@ -130,7 +137,9 @@
 				? 'Classifying...'
 				: operation === 'ears'
 					? 'Checking...'
-					: 'Generating...'
+					: operation === 'contradictions'
+						? 'Analyzing...'
+						: 'Generating...'
 	);
 	let busyStatus = $derived(
 		operation === 'analyze'
@@ -141,7 +150,9 @@
 					? 'Generating Gherkin scenarios... This may take a while.'
 					: operation === 'ears'
 						? 'Checking EARS notation compliance... This may take a while.'
-						: 'Classifying requirements... This may take a while.'
+						: operation === 'contradictions'
+							? 'Scanning for logical conflicts... This may take a while.'
+							: 'Classifying requirements... This may take a while.'
 	);
 	let resultStatus = $derived(
 		operation === 'analyze'
@@ -152,7 +163,9 @@
 					? `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
 					: operation === 'ears'
 						? `EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`
-						: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
+						: operation === 'contradictions'
+							? (contradictions.length > 0 ? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}` : 'No contradictions found')
+							: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
 	);
 	let formAction = $derived(
 		operation === 'analyze'
@@ -163,7 +176,9 @@
 					? '?/testcases'
 					: operation === 'ears'
 						? '?/ears'
-						: '?/classify'
+						: operation === 'contradictions'
+							? '?/contradictions'
+							: '?/classify'
 	);
 </script>
 
@@ -434,5 +449,11 @@
 {#if operation === 'ears' && earsAnalysis.length > 0}
 	<div class="mt-4">
 		<EARSTable items={earsAnalysis} />
+	</div>
+{/if}
+
+{#if operation === 'contradictions' && phase === 'result'}
+	<div class="mt-4">
+		<ContradictionsTable items={contradictions} />
 	</div>
 {/if}

@@ -42,7 +42,13 @@ export type EARSAnalysis = {
 	suggestedRewrite?: string;
 };
 
-export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears';
+export type ContradictionPair = {
+	requirement1: string;
+	requirement2: string;
+	explanation: string;
+};
+
+export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears' | 'contradictions';
 
 export type RequirementClass = 'FR' | 'NFR';
 

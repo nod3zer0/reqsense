@@ -8,7 +8,8 @@
 		{ id: 'generate', label: 'Generate requirements' },
 		{ id: 'testcases', label: 'Generate test cases' },
 		{ id: 'classify', label: 'Classify (FR / NFR)' },
-		{ id: 'ears', label: 'EARS Compliance' }
+		{ id: 'ears', label: 'EARS Compliance' },
+		{ id: 'contradictions', label: 'Contradictions' }
 	];
 </script>
 

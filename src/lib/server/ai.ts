@@ -95,7 +95,8 @@ export type ChatCompletionOptions = {
 export type ChatCompletionResult =
 	| { ok: true; content: unknown }
 	| { ok: false; kind: 'upstream'; status: number; bodyPreview: string }
-	| { ok: false; kind: 'timeout' };
+	| { ok: false; kind: 'timeout' }
+	| { ok: false; kind: 'length' };
 
 export const callChatCompletion = async (
 	opts: ChatCompletionOptions
@@ -154,6 +155,9 @@ export const callChatCompletion = async (
 				usage: payload.usage,
 				maxTokens
 			});
+			if (finishReason === 'length' || finishReason === 'max_tokens') {
+				return { ok: false, kind: 'length' };
+			}
 		}
 
 		return { ok: true, content };

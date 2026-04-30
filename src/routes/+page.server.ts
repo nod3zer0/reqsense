@@ -11,13 +11,15 @@ import {
 	CLASSIFY_PROMPT,
 	EARS_PROMPT,
 	GENERATE_PROMPT,
-	TESTCASES_PROMPT
+	TESTCASES_PROMPT,
+	CONTRADICTIONS_PROMPT
 } from '$lib/server/prompts';
 import type {
 	Classification,
 	EARSAnalysis,
 	GeneratedRequirement,
-	TestCaseSet
+	TestCaseSet,
+	ContradictionPair
 } from '$lib/types';
 
 const ANALYZE_TIMEOUT_MS = 45_000;
@@ -25,6 +27,7 @@ const GENERATE_TIMEOUT_MS = 90_000;
 const TESTCASES_TIMEOUT_MS = 90_000;
 const CLASSIFY_TIMEOUT_MS = 90_000;
 const EARS_TIMEOUT_MS = 90_000;
+const CONTRADICTIONS_TIMEOUT_MS = 90_000;
 
 const normalizeClassification = (value: unknown): Classification => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -97,6 +100,15 @@ const normalizeEARS = (value: unknown): EARSAnalysis => {
 	};
 };
 
+const normalizeContradiction = (value: unknown): ContradictionPair => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	return {
+		requirement1: typeof obj.requirement1 === 'string' ? obj.requirement1.trim() : 'Unknown requirement',
+		requirement2: typeof obj.requirement2 === 'string' ? obj.requirement2.trim() : 'Unknown requirement',
+		explanation: typeof obj.explanation === 'string' ? obj.explanation.trim() : 'Unknown explanation'
+	};
+};
+
 const analyze: Action = async ({ request, fetch }) => {
 	const formData = await request.formData();
 	const requirement = String(formData.get('requirement') ?? '').trim();
@@ -131,6 +143,9 @@ const analyze: Action = async ({ request, fetch }) => {
 				error: `Analyzer timed out after ${Math.round(ANALYZE_TIMEOUT_MS / 1000)}s. Try a shorter requirement or retry.`,
 				requirement
 			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
 		}
 		console.error('[analyze] upstream error', {
 			status: result.status,
@@ -202,6 +217,9 @@ const generate: Action = async ({ request, fetch }) => {
 				input
 			});
 		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
 		console.error('[generate] upstream error', {
 			status: result.status,
 			bodyPreview: result.bodyPreview
@@ -270,6 +288,9 @@ const testcases: Action = async ({ request, fetch }) => {
 				requirement
 			});
 		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
 		console.error('[testcases] upstream error', {
 			status: result.status,
 			bodyPreview: result.bodyPreview
@@ -334,6 +355,9 @@ const classify: Action = async ({ request, fetch }) => {
 				error: `Classification timed out after ${Math.round(CLASSIFY_TIMEOUT_MS / 1000)}s.`,
 				requirement
 			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
 		}
 		console.error('[classify] upstream error', {
 			status: result.status,
@@ -400,6 +424,9 @@ const ears: Action = async ({ request, fetch }) => {
 				requirement
 			});
 		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
 		console.error('[ears] upstream error', {
 			status: result.status,
 			bodyPreview: result.bodyPreview
@@ -430,10 +457,72 @@ const ears: Action = async ({ request, fetch }) => {
 	};
 };
 
+const contradictions: Action = async ({ request, fetch }) => {
+	const formData = await request.formData();
+	const requirement = String(formData.get('requirement') ?? '').trim();
+
+	if (!requirement) {
+		return fail(400, {
+			error: 'Please provide requirement text before running contradiction detection.',
+			requirement
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, {
+			error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.',
+			requirement
+		});
+	}
+
+	const result = await callChatCompletion({
+		fetchFn: fetch,
+		config,
+		systemPrompt: CONTRADICTIONS_PROMPT,
+		userContent: requirement,
+		timeoutMs: CONTRADICTIONS_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Contradiction detection timed out after ${Math.round(CONTRADICTIONS_TIMEOUT_MS / 1000)}s.`,
+				requirement
+			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
+		console.error('[contradictions] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, {
+			error: `Analyzer endpoint failed with ${result.status}.`,
+			requirement
+		});
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawContradictions = Array.isArray(parsed.contradictions) ? parsed.contradictions : [];
+
+	const contradictionsPair: ContradictionPair[] = rawContradictions.map(normalizeContradiction);
+
+	return {
+		success: true,
+		operation: 'contradictions' as const,
+		requirement,
+		contradictions: contradictionsPair
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
 	testcases,
 	classify,
-	ears
+	ears,
+	contradictions
 } satisfies Actions;

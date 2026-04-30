@@ -127,6 +127,11 @@ Your task:
    - If the requirement has an explicit ID prefix in the source (e.g. "FR-1", "GR2", "DR3", "PR4", "D5", "M6", "NFR-7"), put that EXACT ID into the "sourceId" field.
    - If the requirement appears as plain text without an ID, set "sourceId" to "".
 
+7. CRITICAL ANTI-LOOPING RULE:
+   - Stop generating and close the JSON array IMMEDIATELY once you have processed the final distinct requirement from the source text.
+   - Do NOT invent, hallucinate, or duplicate requirements.
+   - Ensure the array only contains items present in the original document.
+
 Return ONLY valid JSON in this exact shape:
 {
   "classifications": [
@@ -224,6 +229,27 @@ Return ONLY valid JSON in this exact shape:
       "isCompliant": false,
       "feedback": "Missing 'shall' keyword and formal system name.",
       "suggestedRewrite": "WHEN the user clicks submit, THE System shall transmit the form data to the server."
+    }
+  ]
+}`;
+
+export const CONTRADICTIONS_PROMPT = `You are a professional Requirements Engineer specializing in requirements conflict and contradiction detection.
+
+\${REQUIREMENT_DEFINITION}
+
+Your task:
+1. Identify ALL individual requirements in the input that match the definition above.
+2. Cross-reference all requirements against each other to find logical contradictions or conflicts.
+3. For each pair of conflicting requirements, explain the nature of the contradiction and why they conflict.
+4. If there are no contradictions, return an empty array.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "contradictions": [
+    {
+      "requirement1": "The system shall process transactions immediately.",
+      "requirement2": "The system shall batch process transactions overnight.",
+      "explanation": "Requirement 1 requires immediate processing, while Requirement 2 requires batch processing overnight, which are mutually exclusive timing constraints."
     }
   ]
 }`;
