@@ -199,9 +199,9 @@ Your task:
 3. Identify which EARS pattern it matches (or should match):
    - "Ubiquitous": The <system name> shall <system response>
    - "Event-driven": WHEN <trigger> [optional precondition] THE <system name> shall <system response>
-   - "Unwanted Behavior": IF <trigger>, THEN THE <system name> shall <system response>
+   - "Unwanted": IF <trigger>, THEN THE <system name> shall <system response>
    - "State-driven": WHILE <precondition>, THE <system name> shall <system response>
-   - "Optional Feature": WHERE <feature is included>, THE <system name> shall <system response>
+   - "Optional": WHERE <feature is included>, THE <system name> shall <system response>
    - "Complex": Combinations of the above (e.g., WHILE <state>, WHEN <trigger>, THE <system name> shall <system response>)
    - "Invalid": Does not follow any EARS pattern.
 4. Determine if it is "isCompliant" (true/false). A requirement is compliant if it strictly follows the syntax of its identified pattern.

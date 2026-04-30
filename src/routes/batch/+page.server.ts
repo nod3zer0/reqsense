@@ -111,9 +111,9 @@ const normalizeEARS = (value: unknown): EARSAnalysis => {
 	const validPatterns: EARSAnalysis['pattern'][] = [
 		'Ubiquitous',
 		'Event-driven',
-		'Unwanted Behavior',
+		'Unwanted',
 		'State-driven',
-		'Optional Feature',
+		'Optional',
 		'Complex',
 		'Invalid'
 	];
