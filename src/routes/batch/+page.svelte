@@ -10,6 +10,7 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
+	import MoscowTable from '$lib/components/MoscowTable.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
 	import { exportEARSToJSON, exportEARSToMarkdown, exportToJSON, exportToMarkdown } from '$lib/export';
@@ -21,7 +22,8 @@
 		GeneratedRequirement,
 		Operation,
 		TestCaseSet,
-		ContradictionPair
+		ContradictionPair,
+		MoscowPrioritization
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -44,6 +46,8 @@
 		earsAnalysis?: EARSAnalysis[];
 		// contradictions
 		contradictions?: ContradictionPair[];
+		// moscow
+		moscow?: MoscowPrioritization[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -62,6 +66,7 @@
 	let classifications = $derived(actionPayload?.classifications ?? []);
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
 	let contradictions = $derived(actionPayload?.contradictions ?? []);
+	let moscow = $derived(actionPayload?.moscow ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -128,7 +133,9 @@
 						? 'Check EARS Compliance'
 						: operation === 'contradictions'
 							? 'Detect Contradictions'
-							: 'Classify All'
+							: operation === 'moscow'
+								? 'Prioritize (MoSCoW)'
+								: 'Classify All'
 	);
 	let busyButtonLabel = $derived(
 		operation === 'analyze'
@@ -139,7 +146,9 @@
 					? 'Checking...'
 					: operation === 'contradictions'
 						? 'Analyzing...'
-						: 'Generating...'
+						: operation === 'moscow'
+							? 'Prioritizing...'
+							: 'Generating...'
 	);
 	let busyStatus = $derived(
 		operation === 'analyze'
@@ -152,7 +161,9 @@
 						? 'Checking EARS notation compliance... This may take a while.'
 						: operation === 'contradictions'
 							? 'Scanning for logical conflicts... This may take a while.'
-							: 'Classifying requirements... This may take a while.'
+							: operation === 'moscow'
+								? 'Assigning priority categories... This may take a while.'
+								: 'Classifying requirements... This may take a while.'
 	);
 	let resultStatus = $derived(
 		operation === 'analyze'
@@ -165,7 +176,9 @@
 						? `EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`
 						: operation === 'contradictions'
 							? (contradictions.length > 0 ? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}` : 'No contradictions found')
-							: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
+							: operation === 'moscow'
+								? `Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`
+								: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
 	);
 	let formAction = $derived(
 		operation === 'analyze'
@@ -178,7 +191,9 @@
 						? '?/ears'
 						: operation === 'contradictions'
 							? '?/contradictions'
-							: '?/classify'
+							: operation === 'moscow'
+								? '?/moscow'
+								: '?/classify'
 	);
 </script>
 
@@ -455,5 +470,11 @@
 {#if operation === 'contradictions' && phase === 'result'}
 	<div class="mt-4">
 		<ContradictionsTable items={contradictions} />
+	</div>
+{/if}
+
+{#if operation === 'moscow' && phase === 'result'}
+	<div class="mt-4">
+		<MoscowTable items={moscow} />
 	</div>
 {/if}

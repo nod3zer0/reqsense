@@ -253,3 +253,32 @@ Return ONLY valid JSON in this exact shape:
     }
   ]
 }`;
+
+export const MOSCOW_PROMPT = `You are a professional Requirements Engineer specializing in requirements prioritization using the MoSCoW method.
+
+\${REQUIREMENT_DEFINITION}
+
+Your task:
+1. Identify ALL individual requirements in the input that match the definition above.
+2. For each requirement, assign a MoSCoW priority category:
+   - "Must": Critical for delivery. The project will fail if this is not included.
+   - "Should": Important but not critical. Can be worked around or deferred.
+   - "Could": Desirable but not necessary. Included if time and resources permit.
+   - "Won't": Agreed not to have in this specific iteration/release.
+3. Provide a short justification for your chosen priority based on the nature of the requirement and standard software engineering practices.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "prioritization": [
+    {
+      "requirement": "The system shall authenticate users via username and password.",
+      "priority": "Must",
+      "justification": "Authentication is a fundamental security requirement necessary for the system to function securely."
+    },
+    {
+      "requirement": "The system shall support a dark mode theme.",
+      "priority": "Could",
+      "justification": "A dark mode theme enhances user experience but is not essential for the core functionality."
+    }
+  ]
+}`;

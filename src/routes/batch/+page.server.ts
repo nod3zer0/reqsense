@@ -10,19 +10,21 @@ import {
 } from '$lib/server/ai';
 import {
 	ANALYZE_PROMPT,
-
 	CLASSIFY_PROMPT,
 	CONTRADICTIONS_PROMPT,
 	EARS_PROMPT,
 	GENERATE_PROMPT,
-	TESTCASES_PROMPT
+	TESTCASES_PROMPT,
+	MOSCOW_PROMPT
 } from '$lib/server/prompts';
 import type {
 	Classification,
 	EARSAnalysis,
 	GeneratedRequirement,
 	TestCaseSet,
-	ContradictionPair
+	ContradictionPair,
+	MoscowPrioritization,
+	MoscowPriority
 } from '$lib/types';
 
 type BatchItem = {
@@ -36,6 +38,7 @@ const TESTCASES_TIMEOUT_MS = 180_000;
 const CLASSIFY_TIMEOUT_MS = 120_000;
 const EARS_TIMEOUT_MS = 120_000;
 const CONTRADICTIONS_TIMEOUT_MS = 120_000;
+const MOSCOW_TIMEOUT_MS = 120_000;
 
 const normalizeClassification = (value: unknown): Classification => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -140,6 +143,18 @@ const normalizeContradiction = (value: unknown): ContradictionPair => {
 		requirement1: typeof obj.requirement1 === 'string' ? obj.requirement1.trim() : 'Unknown requirement',
 		requirement2: typeof obj.requirement2 === 'string' ? obj.requirement2.trim() : 'Unknown requirement',
 		explanation: typeof obj.explanation === 'string' ? obj.explanation.trim() : 'Unknown explanation'
+	};
+};
+
+const normalizeMoscow = (value: unknown): MoscowPrioritization => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawPriority = typeof obj.priority === 'string' ? obj.priority.trim() : 'Won\'t';
+	const validPriorities = ['Must', 'Should', 'Could', 'Won\'t'];
+	const priority = validPriorities.includes(rawPriority) ? (rawPriority as MoscowPriority) : 'Won\'t';
+	return {
+		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		priority,
+		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
 	};
 };
 
@@ -569,11 +584,75 @@ const contradictions: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const moscow: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/moscow] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste requirements text.' });
+	}
+
+	if (rawText.length < 10) {
+		return fail(400, { error: 'The provided input is too short to contain requirements.' });
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: MOSCOW_PROMPT,
+		userContent: rawText,
+		timeoutMs: MOSCOW_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `MoSCoW prioritization timed out after ${Math.round(MOSCOW_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
+		console.error('[batch/moscow] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawPrioritization = Array.isArray(parsed.prioritization) ? parsed.prioritization : [];
+
+	const prioritization: MoscowPrioritization[] = rawPrioritization.map(normalizeMoscow);
+
+	return {
+		success: true,
+		operation: 'moscow' as const,
+		moscow: prioritization
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
 	testcases,
 	classify,
 	ears,
-	contradictions
+	contradictions,
+	moscow
 } satisfies Actions;

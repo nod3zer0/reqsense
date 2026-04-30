@@ -9,7 +9,8 @@
 		{ id: 'testcases', label: 'Generate test cases' },
 		{ id: 'classify', label: 'Classify (FR / NFR)' },
 		{ id: 'ears', label: 'EARS Compliance' },
-		{ id: 'contradictions', label: 'Contradictions' }
+		{ id: 'contradictions', label: 'Contradictions' },
+		{ id: 'moscow', label: 'MoSCoW Prioritization' }
 	];
 </script>
 

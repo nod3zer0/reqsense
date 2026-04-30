@@ -4,6 +4,7 @@
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
 	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
 	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
+	import MoscowTable from '$lib/components/MoscowTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
@@ -18,7 +19,8 @@
 		GeneratedRequirement,
 		Operation,
 		TestCaseSet,
-		ContradictionPair
+		ContradictionPair,
+		MoscowPrioritization
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -39,6 +41,8 @@
 		earsAnalysis?: EARSAnalysis[];
 		// contradictions
 		contradictions?: ContradictionPair[];
+		// moscow
+		moscow?: MoscowPrioritization[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -57,6 +61,7 @@
 	let classifications = $derived(actionPayload?.classifications ?? []);
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
 	let contradictions = $derived(actionPayload?.contradictions ?? []);
+	let moscow = $derived(actionPayload?.moscow ?? []);
 	let score = $derived(Math.max(0, Math.min(100, analyzeResult?.score ?? 0)));
 
 	$effect(() => {
@@ -366,7 +371,7 @@
 			<EARSTable items={earsAnalysis} />
 		</div>
 	{/if}
-{:else}
+{:else if operation === 'contradictions'}
 	<form
 		method="POST"
 		action="?/contradictions"
@@ -411,6 +416,53 @@
 	{#if phase === 'result'}
 		<div class="mt-4">
 			<ContradictionsTable items={contradictions} />
+		</div>
+	{/if}
+{:else}
+	<form
+		method="POST"
+		action="?/moscow"
+		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+		use:enhance={({ cancel }) => {
+			if (!requirement.trim()) {
+				phase = 'error';
+				cancel();
+				return;
+			}
+
+			phase = 'busy';
+			form = null;
+
+			return async ({ result }) => {
+				await applyAction(result);
+			};
+		}}
+	>
+		<label for="requirement" class="text-[0.95rem] font-semibold"
+			>Software requirement(s) text</label
+		>
+		<textarea
+			id="requirement"
+			name="requirement"
+			bind:value={requirement}
+			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+			placeholder="Example: The system shall accept a set of requirements as input for prioritization."
+			required
+		></textarea>
+
+		<FormFooter
+			{phase}
+			submitLabel="Prioritize (MoSCoW)"
+			busyLabel="Prioritizing..."
+			statusBusy="Assigning priority categories..."
+			statusResult={`Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`}
+			error={actionPayload?.error}
+		/>
+	</form>
+
+	{#if phase === 'result'}
+		<div class="mt-4">
+			<MoscowTable items={moscow} />
 		</div>
 	{/if}
 {/if}
