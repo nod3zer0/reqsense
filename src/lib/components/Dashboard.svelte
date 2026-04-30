@@ -4,9 +4,9 @@
 
 	Chart.register(...registerables);
 
-	import type { AmbiguityIssue, AnalysisResult, BatchItem } from '$lib/types';
+	import type { BatchItem } from '$lib/types';
 
-	let { items = [] } = $props<{ items: BatchItem[] }>();
+	let { items = [], threshold } = $props<{ items: BatchItem[]; threshold: number }>();
 
 	let histogramCanvas: HTMLCanvasElement;
 	let pieCanvas: HTMLCanvasElement;
@@ -15,8 +15,6 @@
 	let histogramChart: Chart | null = null;
 	let pieChart: Chart | null = null;
 	let categoriesChart: Chart | null = null;
-
-	const threshold = 70;
 
 	const getHistogramData = (dataItems: BatchItem[]): number[] => {
 		const bins = Array(10).fill(0);
@@ -77,7 +75,10 @@
 	}
 
 	$effect(() => {
-		if (items) updateCharts();
+		// Reference both items and threshold so the effect re-runs when either changes
+		void items;
+		void threshold;
+		updateCharts();
 	});
 
 	onMount(() => {
@@ -203,20 +204,20 @@
 		</div>
 	</div>
 
-	<!-- Low Scorers -->
-	<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+	<!-- Low Scorers — full width -->
+	<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2">
 		<h3 class="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">
 			Priority Fixes (Low Scorers)
 		</h3>
-		<div class="grid gap-3 overflow-y-auto max-h-64 pr-2">
+		<div class="grid gap-3 overflow-x-hidden overflow-y-auto max-h-80 pr-2">
 			{#if lowScorers.length === 0}
 				<div class="flex flex-col items-center justify-center py-12 text-slate-400">
 					<p class="text-sm">All requirements passed the threshold! 🎉</p>
 				</div>
 			{:else}
-				{#each lowScorers as item}
+				{#each lowScorers as item, i (i)}
 					<div
-						class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-2.5"
+						class="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
 					>
 						<div
 							class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-red-100 text-sm font-bold text-red-700"
@@ -224,10 +225,17 @@
 							{item.result.score}
 						</div>
 						<div class="min-w-0 flex-1">
-							<p class="truncate text-xs font-medium text-slate-800" title={item.requirement}>
+							<p
+								class="m-0 line-clamp-2 text-sm font-medium leading-snug text-slate-800"
+								title={item.requirement}
+							>
 								{item.requirement}
 							</p>
-							<p class="text-[10px] text-slate-500">{item.result.ambiguities.length} ambiguities</p>
+							<p class="m-0 mt-1 text-xs text-slate-500">
+								{item.result.ambiguities.length} ambiguity issue{item.result.ambiguities.length === 1
+									? ''
+									: 's'}
+							</p>
 						</div>
 					</div>
 				{/each}

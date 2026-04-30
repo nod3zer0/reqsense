@@ -1,15 +1,22 @@
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
+	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
 	import Dashboard from '$lib/components/Dashboard.svelte';
+	import FormFooter from '$lib/components/FormFooter.svelte';
+	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
+	import OperationTabs from '$lib/components/OperationTabs.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
+	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
-	import type { BatchItem, GeneratedRequirement } from '$lib/types';
+	import type { BatchItem, GeneratedRequirement, Operation, TestCaseSet } from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
 		error?: string;
-		operation?: 'analyze' | 'generate';
+		operation?: Operation;
 		// analyze
 		results?: BatchItem[];
 		aggregateScore?: number;
@@ -18,11 +25,13 @@
 		errors?: string[];
 		// generate
 		requirements?: GeneratedRequirement[];
+		// testcases
+		testCaseSets?: TestCaseSet[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
 
-	let operation = $state<'analyze' | 'generate'>('analyze');
+	let operation = $state<Operation>('analyze');
 	let phase = $state<'idle' | 'busy' | 'result' | 'error'>('idle');
 	let inputMode = $state<'file' | 'text'>('file');
 	let viewMode = $state<'list' | 'dashboard'>('dashboard');
@@ -32,6 +41,7 @@
 	let results = $derived(actionPayload?.results ?? []);
 	let aggregateScore = $derived(actionPayload?.aggregateScore ?? 0);
 	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
+	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -78,74 +88,55 @@
 		}
 	});
 
-	async function copyAll() {
-		const text = generatedRequirements.map((r) => `${r.id}: ${r.text}`).join('\n');
-		try {
-			await navigator.clipboard.writeText(text);
-		} catch {
-			// ignore — clipboard not available
-		}
-	}
-
 	let textPlaceholder = $derived(
-		operation === 'analyze'
-			? '1. The system shall authenticate users via username and password.\n2. The system shall log all failed login attempts.\n3. The system should handle errors efficiently.'
-			: 'We need users to be able to log in with email and password. The dashboard should show a list of recent orders. Customers should be able to export their order history as a PDF...'
+		operation === 'generate'
+			? 'We need users to be able to log in with email and password. The dashboard should show a list of recent orders. Customers should be able to export their order history as a PDF...'
+			: '1. The system shall authenticate users via username and password.\n2. The system shall log all failed login attempts.\n3. The system should handle errors efficiently.'
 	);
 	let textLabel = $derived(
-		operation === 'analyze' ? 'Paste requirements (one per line)' : 'Paste stakeholder input'
+		operation === 'generate' ? 'Paste stakeholder input' : 'Paste requirements (one per line)'
 	);
-	let textFieldName = $derived(operation === 'analyze' ? 'requirements' : 'input');
-	let submitLabel = $derived(operation === 'analyze' ? 'Analyze All' : 'Generate Requirements');
-	let busyLabel = $derived(
+	let textFieldName = $derived(operation === 'generate' ? 'input' : 'requirements');
+	let submitLabel = $derived(
+		operation === 'analyze'
+			? 'Analyze All'
+			: operation === 'generate'
+				? 'Generate Requirements'
+				: 'Generate Test Cases'
+	);
+	let busyButtonLabel = $derived(operation === 'analyze' ? 'Analyzing...' : 'Generating...');
+	let busyStatus = $derived(
 		operation === 'analyze'
 			? 'Analyzing requirements... This may take a while.'
-			: 'Generating formal requirements... This may take a while.'
+			: operation === 'generate'
+				? 'Generating formal requirements... This may take a while.'
+				: 'Generating Gherkin scenarios... This may take a while.'
 	);
-	let formAction = $derived(operation === 'analyze' ? '?/analyze' : '?/generate');
+	let resultStatus = $derived(
+		operation === 'analyze'
+			? `Analysis complete — ${results.length} requirements analyzed`
+			: operation === 'generate'
+				? `Generation complete — ${generatedRequirements.length} requirements derived`
+				: `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
+	);
+	let formAction = $derived(
+		operation === 'analyze' ? '?/analyze' : operation === 'generate' ? '?/generate' : '?/testcases'
+	);
 </script>
 
-<section class="mb-4">
-	<h1 class="m-0 text-[clamp(1.45rem,1.1rem+1.2vw,2rem)] leading-tight tracking-tight">
-		Batch
-	</h1>
-	<p class="mt-2 max-w-[72ch] text-slate-700">
-		Upload a document or paste text — analyze the quality of all contained requirements, or
-		generate formal IEEE 29148 requirements from informal stakeholder input.
-	</p>
-</section>
+<PageHeader
+	title="Batch"
+	description="Upload a document or paste text — analyze the quality of all contained requirements, or generate formal IEEE 29148 requirements from informal stakeholder input."
+/>
 
-<!-- Operation tabs -->
-<div class="mb-3 flex gap-2">
-	<button
-		type="button"
-		class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {operation ===
-		'analyze'
-			? 'bg-blue-100 text-blue-800'
-			: 'bg-slate-100 text-slate-600'}"
-		onclick={() => {
-			operation = 'analyze';
-			form = null;
-			phase = 'idle';
-		}}
-	>
-		Analyze quality
-	</button>
-	<button
-		type="button"
-		class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {operation ===
-		'generate'
-			? 'bg-blue-100 text-blue-800'
-			: 'bg-slate-100 text-slate-600'}"
-		onclick={() => {
-			operation = 'generate';
-			form = null;
-			phase = 'idle';
-		}}
-	>
-		Generate requirements
-	</button>
-</div>
+<OperationTabs
+	value={operation}
+	onChange={(op) => {
+		operation = op;
+		form = null;
+		phase = 'idle';
+	}}
+/>
 
 <form
 	method="POST"
@@ -185,24 +176,10 @@
 	</div>
 
 	{#if operation === 'analyze'}
-		<div class="grid gap-2">
-			<label for="threshold" class="text-[0.95rem] font-semibold">
-				Rewrite Threshold: <span class="text-blue-700">{rewriteThreshold}</span>
-			</label>
-			<p class="m-0 text-xs text-slate-500">
-				Requirements scoring below this value will receive an automated rewrite suggestion.
-			</p>
-			<input
-				id="threshold"
-				name="threshold"
-				type="range"
-				min="0"
-				max="100"
-				step="5"
-				bind:value={rewriteThreshold}
-				class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
-			/>
-		</div>
+		<ThresholdSlider
+			bind:value={rewriteThreshold}
+			description="Requirements scoring below this value will receive an automated rewrite suggestion."
+		/>
 	{/if}
 
 	{#if inputMode === 'file'}
@@ -224,41 +201,14 @@
 		></textarea>
 	{/if}
 
-	<div class="flex flex-wrap items-center gap-3">
-		<button
-			type="submit"
-			disabled={phase === 'busy'}
-			class="cursor-pointer rounded-xl border-0 bg-linear-to-br from-blue-700 to-teal-700 px-4 py-2 text-[0.95rem] font-semibold text-white disabled:cursor-wait disabled:opacity-75"
-		>
-			{phase === 'busy' ? (operation === 'analyze' ? 'Analyzing...' : 'Generating...') : submitLabel}
-		</button>
-		<span
-			class="text-sm text-slate-700"
-			class:text-blue-700={phase === 'busy'}
-			class:text-teal-700={phase === 'result'}
-			class:text-red-700={phase === 'error'}
-		>
-			{#if phase === 'idle'}
-				Ready
-			{:else if phase === 'busy'}
-				{busyLabel}
-			{:else if phase === 'result'}
-				{#if operation === 'analyze'}
-					Analysis complete — {results.length} requirements analyzed
-				{:else}
-					Generation complete — {generatedRequirements.length} requirements derived
-				{/if}
-			{:else}
-				Please resolve the issue and retry
-			{/if}
-		</span>
-	</div>
-
-	{#if actionPayload?.error}
-		<p class="m-0 rounded-xl border border-red-200 bg-red-100 px-3 py-2 text-red-800">
-			{actionPayload.error}
-		</p>
-	{/if}
+	<FormFooter
+		{phase}
+		{submitLabel}
+		busyLabel={busyButtonLabel}
+		statusBusy={busyStatus}
+		statusResult={resultStatus}
+		error={actionPayload?.error}
+	/>
 </form>
 
 {#if operation === 'analyze' && results.length > 0}
@@ -309,7 +259,7 @@
 
 	{#if viewMode === 'dashboard'}
 		<section class="mt-4">
-			<Dashboard items={results} />
+			<Dashboard items={results} threshold={rewriteThreshold} />
 		</section>
 	{:else}
 		<!-- Summary -->
@@ -392,81 +342,12 @@
 								<tr class="border-b border-slate-100 bg-slate-50/60">
 									<td></td>
 									<td colspan="4" class="px-3 py-3">
-										<div class="grid gap-3 md:grid-cols-3">
-											<div class="rounded-xl border border-slate-200 bg-white p-3">
-												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">
-													Ambiguity Issues
-												</h3>
-												{#if item.result.ambiguities.length === 0}
-													<p class="m-0 text-sm text-slate-600">
-														No significant ambiguity detected.
-													</p>
-												{:else}
-													<div class="grid gap-2">
-														{#each item.result.ambiguities as a, i (i)}
-															<div
-																class="rounded-lg border border-slate-100 bg-slate-50/50 p-2 text-sm"
-															>
-																<p class="m-0 font-medium text-slate-900">{a.issue}</p>
-																<p class="mt-1 mb-0 flex items-start gap-1.5 text-slate-600">
-																	<span class="mt-0.5 inline-block text-blue-600">
-																		<svg
-																			xmlns="http://www.w3.org/2000/svg"
-																			width="14"
-																			height="14"
-																			viewBox="0 0 24 24"
-																			fill="none"
-																			stroke="currentColor"
-																			stroke-width="2.5"
-																			stroke-linecap="round"
-																			stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg
-																		>
-																	</span>
-																	<span
-																		><strong class="text-blue-700">Suggestion:</strong>
-																		{a.suggestion}</span
-																	>
-																</p>
-															</div>
-														{/each}
-													</div>
-												{/if}
-											</div>
-											<div class="rounded-xl border border-slate-200 bg-white p-3">
-												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Consistency</h3>
-												<p class="m-0 text-sm text-slate-700">{item.result.consistency}</p>
-											</div>
-											<div class="rounded-xl border border-slate-200 bg-white p-3">
-												<h3 class="mb-1.5 text-sm font-semibold text-slate-800">Traceability</h3>
-												<p class="m-0 text-sm text-slate-700">{item.result.traceability}</p>
-											</div>
-										</div>
-
-										{#if item.result.rewriteSuggestion}
-											<div class="mt-3 rounded-xl border border-blue-200 bg-blue-50/30 p-3">
-												<h3 class="mb-2 text-sm font-bold text-blue-900 uppercase tracking-wide">
-													Suggested Rewrite (Comparison)
-												</h3>
-												<div class="grid gap-3 md:grid-cols-2">
-													<div class="rounded-lg border border-slate-200 bg-white p-2.5">
-														<p class="mb-1 text-[10px] font-bold uppercase text-slate-400">
-															Original
-														</p>
-														<p class="m-0 text-sm text-slate-600 italic">
-															{item.requirement}
-														</p>
-													</div>
-													<div class="rounded-lg border border-blue-200 bg-blue-50 p-2.5 shadow-xs">
-														<p class="mb-1 text-[10px] font-bold uppercase text-blue-500">
-															Suggested Rewrite
-														</p>
-														<p class="m-0 text-sm font-medium text-slate-900">
-															{item.result.rewriteSuggestion}
-														</p>
-													</div>
-												</div>
-											</div>
-										{/if}
+										<AnalysisDetail
+											result={item.result}
+											requirement={item.requirement}
+											threshold={rewriteThreshold}
+											compact
+										/>
 									</td>
 								</tr>
 							{/if}
@@ -490,38 +371,13 @@
 {/if}
 
 {#if operation === 'generate' && generatedRequirements.length > 0}
-	<section
-		class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
-	>
-		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-			<h2 class="m-0 text-lg font-semibold">
-				Generated requirements ({generatedRequirements.length})
-			</h2>
-			<button
-				type="button"
-				onclick={copyAll}
-				class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-			>
-				Copy all
-			</button>
-		</div>
+	<div class="mt-4">
+		<GeneratedRequirementsList requirements={generatedRequirements} showCount />
+	</div>
+{/if}
 
-		<ol class="m-0 grid gap-2 pl-0">
-			{#each generatedRequirements as req (req.id)}
-				<li class="grid gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 list-none">
-					<div class="flex flex-wrap items-baseline gap-2">
-						<span class="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"
-							>{req.id}</span
-						>
-						<p class="m-0 leading-relaxed text-slate-900">{req.text}</p>
-					</div>
-					{#if req.rationale}
-						<p class="m-0 text-sm text-slate-600">
-							<span class="font-semibold">Rationale:</span> {req.rationale}
-						</p>
-					{/if}
-				</li>
-			{/each}
-		</ol>
-	</section>
+{#if operation === 'testcases' && testCaseSets.length > 0}
+	<div class="mt-4">
+		<TestCaseSets sets={testCaseSets} />
+	</div>
 {/if}

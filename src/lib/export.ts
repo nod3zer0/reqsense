@@ -1,4 +1,4 @@
-import type { BatchItem } from './types';
+import type { BatchItem, GeneratedRequirement, TestCaseSet } from './types';
 
 export function downloadFile(content: string, filename: string, contentType: string) {
 	const a = document.createElement('a');
@@ -46,3 +46,53 @@ export function exportToMarkdown(results: BatchItem | BatchItem[]) {
 	
 	downloadFile(md, 'analysis-results.md', 'text/markdown');
 }
+
+export function exportGeneratedToJSON(requirements: GeneratedRequirement[]) {
+	const data = JSON.stringify(requirements, null, 2);
+	downloadFile(data, 'generated-requirements.json', 'application/json');
+}
+
+export function exportGeneratedToMarkdown(requirements: GeneratedRequirement[]) {
+	let md = '# Generated Requirements\n\n';
+	requirements.forEach((req) => {
+		md += `## ${req.id}\n\n`;
+		md += `${req.text}\n\n`;
+		if (req.rationale) {
+			md += `**Rationale:** ${req.rationale}\n\n`;
+		}
+	});
+	downloadFile(md, 'generated-requirements.md', 'text/markdown');
+}
+
+export function exportTestCasesToJSON(sets: TestCaseSet[]) {
+	const data = JSON.stringify(sets, null, 2);
+	downloadFile(data, 'test-cases.json', 'application/json');
+}
+
+export function exportTestCasesToMarkdown(sets: TestCaseSet[]) {
+	let md = '# Test Cases\n\n';
+	sets.forEach((set, i) => {
+		md += `## Requirement ${i + 1}\n\n`;
+		md += `> ${set.requirement}\n\n`;
+		if (set.scenarios.length === 0) {
+			md += `_No scenarios generated._\n\n`;
+		} else {
+			set.scenarios.forEach((scenario) => {
+				md += `### Scenario: ${scenario.name}\n\n`;
+				scenario.given.forEach((s, gi) => {
+					md += `- **${gi === 0 ? 'Given' : 'And'}** ${s}\n`;
+				});
+				scenario.when.forEach((s, wi) => {
+					md += `- **${wi === 0 ? 'When' : 'And'}** ${s}\n`;
+				});
+				scenario.then.forEach((s, ti) => {
+					md += `- **${ti === 0 ? 'Then' : 'And'}** ${s}\n`;
+				});
+				md += `\n`;
+			});
+		}
+		md += `---\n\n`;
+	});
+	downloadFile(md, 'test-cases.md', 'text/markdown');
+}
+

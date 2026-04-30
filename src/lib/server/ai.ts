@@ -47,7 +47,7 @@ export const parseJsonLike = (value: unknown): unknown => {
 	}
 };
 
-export const normalizeResult = (value: unknown, threshold?: number): AnalysisResult => {
+export const normalizeResult = (value: unknown): AnalysisResult => {
 	const input = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 	const rawScore = Number(input.score);
 	const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 0;
@@ -74,13 +74,10 @@ export const normalizeResult = (value: unknown, threshold?: number): AnalysisRes
 			? input.traceability
 			: 'No traceability feedback returned.';
 
-	let rewriteSuggestion =
-		typeof input.rewriteSuggestion === 'string' ? input.rewriteSuggestion : undefined;
-
-	// Enforce threshold: only keep the suggestion if the score is strictly below the threshold
-	if (threshold !== undefined && score >= threshold) {
-		rewriteSuggestion = undefined;
-	}
+	const rewriteSuggestion =
+		typeof input.rewriteSuggestion === 'string' && input.rewriteSuggestion.trim()
+			? input.rewriteSuggestion
+			: undefined;
 
 	return { score, ambiguities, consistency, traceability, rewriteSuggestion };
 };
@@ -92,6 +89,7 @@ export type ChatCompletionOptions = {
 	userContent: string;
 	timeoutMs: number;
 	jsonResponseFormat?: boolean;
+	maxTokens?: number;
 };
 
 export type ChatCompletionResult =
@@ -102,7 +100,15 @@ export type ChatCompletionResult =
 export const callChatCompletion = async (
 	opts: ChatCompletionOptions
 ): Promise<ChatCompletionResult> => {
-	const { fetchFn, config, systemPrompt, userContent, timeoutMs, jsonResponseFormat } = opts;
+	const {
+		fetchFn,
+		config,
+		systemPrompt,
+		userContent,
+		timeoutMs,
+		jsonResponseFormat,
+		maxTokens
+	} = opts;
 	const targetEndpoint = resolveChatCompletionsEndpoint(config.endpoint);
 
 	const controller = new AbortController();
@@ -121,6 +127,7 @@ export const callChatCompletion = async (
 				temperature: 0.2,
 				stream: false,
 				...(jsonResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+				...(maxTokens ? { max_tokens: maxTokens } : {}),
 				messages: [
 					{ role: 'system', content: systemPrompt },
 					{ role: 'user', content: userContent }
@@ -139,6 +146,15 @@ export const callChatCompletion = async (
 			: undefined;
 		const message = (choice?.message ?? null) as Record<string, unknown> | null;
 		const content = message?.content ?? payload;
+
+		const finishReason = typeof choice?.finish_reason === 'string' ? choice.finish_reason : null;
+		if (finishReason && finishReason !== 'stop') {
+			console.warn('[ai] non-stop finish_reason', {
+				finishReason,
+				usage: payload.usage,
+				maxTokens
+			});
+		}
 
 		return { ok: true, content };
 	} catch (error) {

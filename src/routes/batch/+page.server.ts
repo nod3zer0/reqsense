@@ -8,8 +8,8 @@ import {
 	parseJsonLike,
 	type AnalysisResult
 } from '$lib/server/ai';
-import { ANALYZE_PROMPT, GENERATE_PROMPT, withThreshold } from '$lib/server/prompts';
-import type { GeneratedRequirement } from '$lib/types';
+import { ANALYZE_PROMPT, GENERATE_PROMPT, TESTCASES_PROMPT } from '$lib/server/prompts';
+import type { GeneratedRequirement, TestCaseSet } from '$lib/types';
 
 type BatchItem = {
 	requirement: string;
@@ -18,6 +18,28 @@ type BatchItem = {
 
 const ANALYZE_TIMEOUT_MS = 120_000;
 const GENERATE_TIMEOUT_MS = 120_000;
+const TESTCASES_TIMEOUT_MS = 180_000;
+
+const toStringArray = (value: unknown): string[] =>
+	Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
+
+const normalizeTestCaseSet = (value: unknown): TestCaseSet => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawScenarios = Array.isArray(obj.scenarios) ? obj.scenarios : [];
+	return {
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		scenarios: rawScenarios.map((s) => {
+			const scenario = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>;
+			return {
+				name: typeof scenario.name === 'string' ? scenario.name.trim() : 'Unnamed scenario',
+				given: toStringArray(scenario.given),
+				when: toStringArray(scenario.when),
+				then: toStringArray(scenario.then)
+			};
+		})
+	};
+};
 
 const extractTextFromFile = async (file: File): Promise<string> => {
 	if (file.name.endsWith('.pdf')) {
@@ -81,12 +103,10 @@ const analyze: Action = async ({ request, fetch: fetchFn }) => {
 		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
 	}
 
-	const threshold = Number(formData.get('threshold') ?? config.rewriteThreshold);
-
 	const result = await callChatCompletion({
 		fetchFn,
 		config,
-		systemPrompt: withThreshold(ANALYZE_PROMPT, threshold),
+		systemPrompt: ANALYZE_PROMPT,
 		userContent: rawText,
 		timeoutMs: ANALYZE_TIMEOUT_MS
 	});
@@ -118,7 +138,7 @@ const analyze: Action = async ({ request, fetch: fetchFn }) => {
 		return {
 			requirement:
 				typeof entry.requirement === 'string' ? entry.requirement : 'Unknown requirement',
-			result: normalizeResult(entry, threshold)
+			result: normalizeResult(entry)
 		};
 	});
 
@@ -206,7 +226,75 @@ const generate: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const testcases: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/testcases] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste requirements text.' });
+	}
+
+	if (rawText.length < 10) {
+		return fail(400, { error: 'The provided input is too short to contain requirements.' });
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: TESTCASES_PROMPT,
+		userContent: rawText,
+		timeoutMs: TESTCASES_TIMEOUT_MS,
+		jsonResponseFormat: true,
+		maxTokens: 16000
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Test case generation timed out after ${Math.round(TESTCASES_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		console.error('[batch/testcases] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawSets = Array.isArray(parsed.testCaseSets) ? parsed.testCaseSets : [];
+
+	if (rawSets.length === 0) {
+		return fail(400, {
+			error: 'The AI did not return any test cases for the provided document.'
+		});
+	}
+
+	const testCaseSets: TestCaseSet[] = rawSets.map(normalizeTestCaseSet);
+
+	return {
+		success: true,
+		operation: 'testcases' as const,
+		testCaseSets
+	};
+};
+
 export const actions = {
 	analyze,
-	generate
+	generate,
+	testcases
 } satisfies Actions;

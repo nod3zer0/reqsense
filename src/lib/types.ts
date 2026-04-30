@@ -21,3 +21,17 @@ export type GeneratedRequirement = {
 	text: string;
 	rationale: string;
 };
+
+export type GherkinScenario = {
+	name: string;
+	given: string[];
+	when: string[];
+	then: string[];
+};
+
+export type TestCaseSet = {
+	requirement: string;
+	scenarios: GherkinScenario[];
+};
+
+export type Operation = 'analyze' | 'generate' | 'testcases';

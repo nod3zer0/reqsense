@@ -6,11 +6,33 @@ import {
 	normalizeResult,
 	parseJsonLike
 } from '$lib/server/ai';
-import { ANALYZE_PROMPT, GENERATE_PROMPT, withThreshold } from '$lib/server/prompts';
-import type { GeneratedRequirement } from '$lib/types';
+import { ANALYZE_PROMPT, GENERATE_PROMPT, TESTCASES_PROMPT } from '$lib/server/prompts';
+import type { GeneratedRequirement, TestCaseSet } from '$lib/types';
 
 const ANALYZE_TIMEOUT_MS = 45_000;
 const GENERATE_TIMEOUT_MS = 90_000;
+const TESTCASES_TIMEOUT_MS = 90_000;
+
+const toStringArray = (value: unknown): string[] =>
+	Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
+
+const normalizeTestCaseSet = (value: unknown): TestCaseSet => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawScenarios = Array.isArray(obj.scenarios) ? obj.scenarios : [];
+	return {
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		scenarios: rawScenarios.map((s) => {
+			const scenario = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>;
+			return {
+				name: typeof scenario.name === 'string' ? scenario.name.trim() : 'Unnamed scenario',
+				given: toStringArray(scenario.given),
+				when: toStringArray(scenario.when),
+				then: toStringArray(scenario.then)
+			};
+		})
+	};
+};
 
 const normalizeGenerated = (value: unknown, index: number): GeneratedRequirement => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -41,12 +63,10 @@ const analyze: Action = async ({ request, fetch }) => {
 		});
 	}
 
-	const threshold = Number(formData.get('threshold') ?? config.rewriteThreshold);
-
 	const result = await callChatCompletion({
 		fetchFn: fetch,
 		config,
-		systemPrompt: withThreshold(ANALYZE_PROMPT, threshold),
+		systemPrompt: ANALYZE_PROMPT,
 		userContent: requirement,
 		timeoutMs: ANALYZE_TIMEOUT_MS,
 		jsonResponseFormat: true
@@ -73,7 +93,7 @@ const analyze: Action = async ({ request, fetch }) => {
 	const rawRequirements = Array.isArray(parsed.requirements) ? parsed.requirements : [];
 	const first = (rawRequirements[0] ?? {}) as Record<string, unknown>;
 
-	const normalized = normalizeResult(first, threshold);
+	const normalized = normalizeResult(first);
 	const echoed =
 		typeof first.requirement === 'string' && first.requirement.trim()
 			? first.requirement.trim()
@@ -161,7 +181,74 @@ const generate: Action = async ({ request, fetch }) => {
 	};
 };
 
+const testcases: Action = async ({ request, fetch }) => {
+	const formData = await request.formData();
+	const requirement = String(formData.get('requirement') ?? '').trim();
+
+	if (!requirement) {
+		return fail(400, {
+			error: 'Please provide requirement text before generating test cases.',
+			requirement
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, {
+			error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.',
+			requirement
+		});
+	}
+
+	const result = await callChatCompletion({
+		fetchFn: fetch,
+		config,
+		systemPrompt: TESTCASES_PROMPT,
+		userContent: requirement,
+		timeoutMs: TESTCASES_TIMEOUT_MS,
+		jsonResponseFormat: true,
+		maxTokens: 16000
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Test case generation timed out after ${Math.round(TESTCASES_TIMEOUT_MS / 1000)}s.`,
+				requirement
+			});
+		}
+		console.error('[testcases] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, {
+			error: `Analyzer endpoint failed with ${result.status}.`,
+			requirement
+		});
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawSets = Array.isArray(parsed.testCaseSets) ? parsed.testCaseSets : [];
+
+	if (rawSets.length === 0) {
+		return fail(400, {
+			error: 'The AI did not return any test cases for the provided input.',
+			requirement
+		});
+	}
+
+	const testCaseSets: TestCaseSet[] = rawSets.map(normalizeTestCaseSet);
+
+	return {
+		success: true,
+		operation: 'testcases' as const,
+		requirement,
+		testCaseSets
+	};
+};
+
 export const actions = {
 	analyze,
-	generate
+	generate,
+	testcases
 } satisfies Actions;
