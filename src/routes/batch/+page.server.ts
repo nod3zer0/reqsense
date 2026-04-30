@@ -11,10 +11,16 @@ import {
 import {
 	ANALYZE_PROMPT,
 	CLASSIFY_PROMPT,
+	EARS_PROMPT,
 	GENERATE_PROMPT,
 	TESTCASES_PROMPT
 } from '$lib/server/prompts';
-import type { Classification, GeneratedRequirement, TestCaseSet } from '$lib/types';
+import type {
+	Classification,
+	EARSAnalysis,
+	GeneratedRequirement,
+	TestCaseSet
+} from '$lib/types';
 
 type BatchItem = {
 	requirement: string;
@@ -25,6 +31,7 @@ const ANALYZE_TIMEOUT_MS = 120_000;
 const GENERATE_TIMEOUT_MS = 120_000;
 const TESTCASES_TIMEOUT_MS = 180_000;
 const CLASSIFY_TIMEOUT_MS = 120_000;
+const EARS_TIMEOUT_MS = 120_000;
 
 const normalizeClassification = (value: unknown): Classification => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -95,6 +102,31 @@ const normalizeGenerated = (value: unknown, index: number): GeneratedRequirement
 		id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : fallbackId,
 		text: typeof obj.text === 'string' ? obj.text.trim() : 'Unknown requirement',
 		rationale: typeof obj.rationale === 'string' ? obj.rationale.trim() : ''
+	};
+};
+
+const normalizeEARS = (value: unknown): EARSAnalysis => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const pattern = typeof obj.pattern === 'string' ? obj.pattern : 'Invalid';
+	const validPatterns: EARSAnalysis['pattern'][] = [
+		'Ubiquitous',
+		'Event-driven',
+		'Unwanted Behavior',
+		'State-driven',
+		'Optional Feature',
+		'Complex',
+		'Invalid'
+	];
+	return {
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		pattern: (validPatterns.includes(pattern as any)
+			? pattern
+			: 'Invalid') as EARSAnalysis['pattern'],
+		isCompliant: typeof obj.isCompliant === 'boolean' ? obj.isCompliant : false,
+		feedback: typeof obj.feedback === 'string' ? obj.feedback.trim() : '',
+		suggestedRewrite:
+			typeof obj.suggestedRewrite === 'string' ? obj.suggestedRewrite.trim() : undefined
 	};
 };
 
@@ -380,9 +412,76 @@ const classify: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const ears: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/ears] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste requirements text.' });
+	}
+
+	if (rawText.length < 10) {
+		return fail(400, { error: 'The provided input is too short to contain requirements.' });
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: EARS_PROMPT,
+		userContent: rawText,
+		timeoutMs: EARS_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `EARS compliance check timed out after ${Math.round(EARS_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		console.error('[batch/ears] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawAnalysis = Array.isArray(parsed.earsAnalysis) ? parsed.earsAnalysis : [];
+
+	if (rawAnalysis.length === 0) {
+		return fail(400, {
+			error: 'The AI did not return any EARS analysis for the provided document.'
+		});
+	}
+
+	const earsAnalysis: EARSAnalysis[] = rawAnalysis.map(normalizeEARS);
+
+	return {
+		success: true,
+		operation: 'ears' as const,
+		earsAnalysis
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
 	testcases,
-	classify
+	classify,
+	ears
 } satisfies Actions;

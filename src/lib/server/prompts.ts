@@ -188,3 +188,42 @@ Return ONLY valid JSON in this exact shape (note: ONE happy-path AND ONE failure
   ]
 }`;
 
+
+export const EARS_PROMPT = `You are a professional Requirements Engineer specializing in the EARS (Easy Approach to Requirements Syntax) notation.
+
+${REQUIREMENT_DEFINITION}
+
+Your task:
+1. Identify ALL individual requirements in the input that match the definition above.
+2. For each requirement, check its compliance with EARS notation.
+3. Identify which EARS pattern it matches (or should match):
+   - "Ubiquitous": The <system name> shall <system response>
+   - "Event-driven": WHEN <trigger> [optional precondition] THE <system name> shall <system response>
+   - "Unwanted Behavior": IF <trigger>, THEN THE <system name> shall <system response>
+   - "State-driven": WHILE <precondition>, THE <system name> shall <system response>
+   - "Optional Feature": WHERE <feature is included>, THE <system name> shall <system response>
+   - "Complex": Combinations of the above (e.g., WHILE <state>, WHEN <trigger>, THE <system name> shall <system response>)
+   - "Invalid": Does not follow any EARS pattern.
+4. Determine if it is "isCompliant" (true/false). A requirement is compliant if it strictly follows the syntax of its identified pattern.
+5. Provide "feedback" explaining why it is or isn't compliant and identifying the components (trigger, precondition, system name, response).
+6. Provide a "suggestedRewrite" if the requirement is not compliant or could be improved to better fit EARS notation.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "earsAnalysis": [
+    {
+      "requirement": "The system shall log all errors.",
+      "pattern": "Ubiquitous",
+      "isCompliant": true,
+      "feedback": "Matches the Ubiquitous pattern: <system name> shall <system response>.",
+      "suggestedRewrite": "The System shall log all runtime errors to the database."
+    },
+    {
+      "requirement": "When the user clicks submit, the form is sent.",
+      "pattern": "Event-driven",
+      "isCompliant": false,
+      "feedback": "Missing 'shall' keyword and formal system name.",
+      "suggestedRewrite": "WHEN the user clicks submit, THE System shall transmit the form data to the server."
+    }
+  ]
+}`;

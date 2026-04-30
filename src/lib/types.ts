@@ -34,7 +34,15 @@ export type TestCaseSet = {
 	scenarios: GherkinScenario[];
 };
 
-export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify';
+export type EARSAnalysis = {
+	requirement: string;
+	pattern: 'Ubiquitous' | 'Event-driven' | 'Unwanted Behavior' | 'State-driven' | 'Optional Feature' | 'Complex' | 'Invalid';
+	isCompliant: boolean;
+	feedback: string;
+	suggestedRewrite?: string;
+};
+
+export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears';
 
 export type RequirementClass = 'FR' | 'NFR';
 

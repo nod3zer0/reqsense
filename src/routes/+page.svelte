@@ -3,6 +3,7 @@
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
 	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
+	import EARSTable from '$lib/components/EARSTable.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
 	import OperationTabs from '$lib/components/OperationTabs.svelte';
@@ -12,6 +13,7 @@
 	import type {
 		AnalysisResult,
 		Classification,
+		EARSAnalysis,
 		GeneratedRequirement,
 		Operation,
 		TestCaseSet
@@ -31,6 +33,8 @@
 		testCaseSets?: TestCaseSet[];
 		// classify
 		classifications?: Classification[];
+		// ears
+		earsAnalysis?: EARSAnalysis[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -47,6 +51,7 @@
 	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 	let classifications = $derived(actionPayload?.classifications ?? []);
+	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
 	let score = $derived(Math.max(0, Math.min(100, analyzeResult?.score ?? 0)));
 
 	$effect(() => {
@@ -264,7 +269,7 @@
 			<TestCaseSets sets={testCaseSets} />
 		</div>
 	{/if}
-{:else}
+{:else if operation === 'classify'}
 	<form
 		method="POST"
 		action="?/classify"
@@ -307,6 +312,53 @@
 	{#if classifications.length > 0}
 		<div class="mt-4">
 			<ClassificationTable items={classifications} />
+		</div>
+	{/if}
+{:else}
+	<form
+		method="POST"
+		action="?/ears"
+		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+		use:enhance={({ cancel }) => {
+			if (!requirement.trim()) {
+				phase = 'error';
+				cancel();
+				return;
+			}
+
+			phase = 'busy';
+			form = null;
+
+			return async ({ result }) => {
+				await applyAction(result);
+			};
+		}}
+	>
+		<label for="requirement" class="text-[0.95rem] font-semibold"
+			>Software requirement(s) text</label
+		>
+		<textarea
+			id="requirement"
+			name="requirement"
+			bind:value={requirement}
+			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+			placeholder="Example: The system shall generate an invoice. OR: When a user confirms payment, the system shall generate an invoice."
+			required
+		></textarea>
+
+		<FormFooter
+			{phase}
+			submitLabel="Check EARS Compliance"
+			busyLabel="Checking..."
+			statusBusy="Checking EARS notation compliance..."
+			statusResult={`EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`}
+			error={actionPayload?.error}
+		/>
+	</form>
+
+	{#if earsAnalysis.length > 0}
+		<div class="mt-4">
+			<EARSTable items={earsAnalysis} />
 		</div>
 	{/if}
 {/if}

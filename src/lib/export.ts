@@ -1,4 +1,10 @@
-import type { BatchItem, Classification, GeneratedRequirement, TestCaseSet } from './types';
+import type {
+	BatchItem,
+	Classification,
+	EARSAnalysis,
+	GeneratedRequirement,
+	TestCaseSet
+} from './types';
 
 export function downloadFile(content: string, filename: string, contentType: string) {
 	const a = document.createElement('a');
@@ -117,5 +123,28 @@ export function exportTestCasesToMarkdown(sets: TestCaseSet[]) {
 		md += `---\n\n`;
 	});
 	downloadFile(md, 'test-cases.md', 'text/markdown');
+}
+
+export function exportEARSToJSON(items: EARSAnalysis[]) {
+	const data = JSON.stringify(items, null, 2);
+	downloadFile(data, 'ears-analysis.json', 'application/json');
+}
+
+export function exportEARSToMarkdown(items: EARSAnalysis[]) {
+	const compliantCount = items.filter((item) => item.isCompliant).length;
+
+	let md = '# EARS Notation Compliance Analysis\n\n';
+	md += `**Total:** ${items.length} (Compliant: ${compliantCount}, Non-Compliant: ${items.length - compliantCount})\n\n`;
+	md += `| # | Pattern | Compliance | Requirement | Feedback | Suggested Rewrite |\n`;
+	md += `|---|---------|------------|-------------|----------|-------------------|\n`;
+	items.forEach((item, i) => {
+		const safeReq = item.requirement.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+		const safeFeedback = item.feedback.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+		const safeRewrite = (item.suggestedRewrite || '—')
+			.replace(/\|/g, '\\|')
+			.replace(/\n/g, ' ');
+		md += `| ${i + 1} | ${item.pattern} | ${item.isCompliant ? 'Compliant' : 'Non-Compliant'} | ${safeReq} | ${safeFeedback} | ${safeRewrite} |\n`;
+	});
+	downloadFile(md, 'ears-analysis.md', 'text/markdown');
 }
 

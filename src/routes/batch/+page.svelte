@@ -8,13 +8,15 @@
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
 	import OperationTabs from '$lib/components/OperationTabs.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
+	import EARSTable from '$lib/components/EARSTable.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
-	import { exportToJSON, exportToMarkdown } from '$lib/export';
+	import { exportEARSToJSON, exportEARSToMarkdown, exportToJSON, exportToMarkdown } from '$lib/export';
 
 	import type {
 		BatchItem,
 		Classification,
+		EARSAnalysis,
 		GeneratedRequirement,
 		Operation,
 		TestCaseSet
@@ -36,6 +38,8 @@
 		testCaseSets?: TestCaseSet[];
 		// classify
 		classifications?: Classification[];
+		// ears
+		earsAnalysis?: EARSAnalysis[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -52,6 +56,7 @@
 	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 	let classifications = $derived(actionPayload?.classifications ?? []);
+	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -114,14 +119,18 @@
 				? 'Generate Requirements'
 				: operation === 'testcases'
 					? 'Generate Test Cases'
-					: 'Classify All'
+					: operation === 'ears'
+						? 'Check EARS Compliance'
+						: 'Classify All'
 	);
 	let busyButtonLabel = $derived(
 		operation === 'analyze'
 			? 'Analyzing...'
 			: operation === 'classify'
 				? 'Classifying...'
-				: 'Generating...'
+				: operation === 'ears'
+					? 'Checking...'
+					: 'Generating...'
 	);
 	let busyStatus = $derived(
 		operation === 'analyze'
@@ -130,7 +139,9 @@
 				? 'Generating formal requirements... This may take a while.'
 				: operation === 'testcases'
 					? 'Generating Gherkin scenarios... This may take a while.'
-					: 'Classifying requirements... This may take a while.'
+					: operation === 'ears'
+						? 'Checking EARS notation compliance... This may take a while.'
+						: 'Classifying requirements... This may take a while.'
 	);
 	let resultStatus = $derived(
 		operation === 'analyze'
@@ -139,7 +150,9 @@
 				? `Generation complete — ${generatedRequirements.length} requirements derived`
 				: operation === 'testcases'
 					? `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
-					: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
+					: operation === 'ears'
+						? `EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`
+						: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
 	);
 	let formAction = $derived(
 		operation === 'analyze'
@@ -148,7 +161,9 @@
 				? '?/generate'
 				: operation === 'testcases'
 					? '?/testcases'
-					: '?/classify'
+					: operation === 'ears'
+						? '?/ears'
+						: '?/classify'
 	);
 </script>
 
@@ -413,5 +428,11 @@
 {#if operation === 'classify' && classifications.length > 0}
 	<div class="mt-4">
 		<ClassificationTable items={classifications} />
+	</div>
+{/if}
+
+{#if operation === 'ears' && earsAnalysis.length > 0}
+	<div class="mt-4">
+		<EARSTable items={earsAnalysis} />
 	</div>
 {/if}
