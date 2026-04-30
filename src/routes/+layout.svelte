@@ -29,12 +29,12 @@
 			<a
 				href={resolve('/')}
 				class="inline-block rounded-lg px-3 py-1.5 text-sm font-semibold no-underline bg-blue-100 text-blue-800"
-				>Analyzer</a
+				>Single Text</a
 			>
 			<a
 				href={resolve('/batch')}
 				class="inline-block rounded-lg px-3 py-1.5 text-sm font-semibold no-underline bg-blue-100 text-blue-800"
-				>Batch Analysis</a
+				>Batch</a
 			>
 		</nav>
 	</header>

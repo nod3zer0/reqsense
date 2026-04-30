@@ -4,21 +4,26 @@
 	import Dashboard from '$lib/components/Dashboard.svelte';
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
-	import type { AmbiguityIssue, AnalysisResult, BatchItem } from '$lib/types';
+	import type { BatchItem, GeneratedRequirement } from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
 		error?: string;
+		operation?: 'analyze' | 'generate';
+		// analyze
 		results?: BatchItem[];
 		aggregateScore?: number;
 		totalRequirements?: number;
 		totalAmbiguities?: number;
 		errors?: string[];
+		// generate
+		requirements?: GeneratedRequirement[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
 
-	let phase = $state<'idle' | 'analyzing' | 'result' | 'error'>('idle');
+	let operation = $state<'analyze' | 'generate'>('analyze');
+	let phase = $state<'idle' | 'busy' | 'result' | 'error'>('idle');
 	let inputMode = $state<'file' | 'text'>('file');
 	let viewMode = $state<'list' | 'dashboard'>('dashboard');
 	let rewriteThreshold = $state(80);
@@ -26,6 +31,7 @@
 	let actionPayload = $derived((form ?? null) as FormPayload | null);
 	let results = $derived(actionPayload?.results ?? []);
 	let aggregateScore = $derived(actionPayload?.aggregateScore ?? 0);
+	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -60,7 +66,9 @@
 	$effect(() => {
 		if (!actionPayload) return;
 
-		if (actionPayload.success && actionPayload.results) {
+		if (actionPayload.operation) operation = actionPayload.operation;
+
+		if (actionPayload.success) {
 			phase = 'result';
 			return;
 		}
@@ -69,24 +77,83 @@
 			phase = 'error';
 		}
 	});
+
+	async function copyAll() {
+		const text = generatedRequirements.map((r) => `${r.id}: ${r.text}`).join('\n');
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			// ignore — clipboard not available
+		}
+	}
+
+	let textPlaceholder = $derived(
+		operation === 'analyze'
+			? '1. The system shall authenticate users via username and password.\n2. The system shall log all failed login attempts.\n3. The system should handle errors efficiently.'
+			: 'We need users to be able to log in with email and password. The dashboard should show a list of recent orders. Customers should be able to export their order history as a PDF...'
+	);
+	let textLabel = $derived(
+		operation === 'analyze' ? 'Paste requirements (one per line)' : 'Paste stakeholder input'
+	);
+	let textFieldName = $derived(operation === 'analyze' ? 'requirements' : 'input');
+	let submitLabel = $derived(operation === 'analyze' ? 'Analyze All' : 'Generate Requirements');
+	let busyLabel = $derived(
+		operation === 'analyze'
+			? 'Analyzing requirements... This may take a while.'
+			: 'Generating formal requirements... This may take a while.'
+	);
+	let formAction = $derived(operation === 'analyze' ? '?/analyze' : '?/generate');
 </script>
 
 <section class="mb-4">
 	<h1 class="m-0 text-[clamp(1.45rem,1.1rem+1.2vw,2rem)] leading-tight tracking-tight">
-		Batch Requirement Analysis
+		Batch
 	</h1>
 	<p class="mt-2 max-w-[72ch] text-slate-700">
-		Upload a document or paste multiple requirements to analyze them all at once.
+		Upload a document or paste text — analyze the quality of all contained requirements, or
+		generate formal IEEE 29148 requirements from informal stakeholder input.
 	</p>
 </section>
 
+<!-- Operation tabs -->
+<div class="mb-3 flex gap-2">
+	<button
+		type="button"
+		class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {operation ===
+		'analyze'
+			? 'bg-blue-100 text-blue-800'
+			: 'bg-slate-100 text-slate-600'}"
+		onclick={() => {
+			operation = 'analyze';
+			form = null;
+			phase = 'idle';
+		}}
+	>
+		Analyze quality
+	</button>
+	<button
+		type="button"
+		class="cursor-pointer rounded-lg border-0 px-3 py-1.5 text-sm font-semibold {operation ===
+		'generate'
+			? 'bg-blue-100 text-blue-800'
+			: 'bg-slate-100 text-slate-600'}"
+		onclick={() => {
+			operation = 'generate';
+			form = null;
+			phase = 'idle';
+		}}
+	>
+		Generate requirements
+	</button>
+</div>
+
 <form
 	method="POST"
-	action="?/batch"
+	action={formAction}
 	enctype="multipart/form-data"
 	class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
 	use:enhance={() => {
-		phase = 'analyzing';
+		phase = 'busy';
 		form = null;
 
 		return async ({ result }) => {
@@ -117,24 +184,26 @@
 		</button>
 	</div>
 
-	<div class="grid gap-2">
-		<label for="threshold" class="text-[0.95rem] font-semibold">
-			Rewrite Threshold: <span class="text-blue-700">{rewriteThreshold}</span>
-		</label>
-		<p class="m-0 text-xs text-slate-500">
-			Requirements scoring below this value will receive an automated rewrite suggestion.
-		</p>
-		<input
-			id="threshold"
-			name="threshold"
-			type="range"
-			min="0"
-			max="100"
-			step="5"
-			bind:value={rewriteThreshold}
-			class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
-		/>
-	</div>
+	{#if operation === 'analyze'}
+		<div class="grid gap-2">
+			<label for="threshold" class="text-[0.95rem] font-semibold">
+				Rewrite Threshold: <span class="text-blue-700">{rewriteThreshold}</span>
+			</label>
+			<p class="m-0 text-xs text-slate-500">
+				Requirements scoring below this value will receive an automated rewrite suggestion.
+			</p>
+			<input
+				id="threshold"
+				name="threshold"
+				type="range"
+				min="0"
+				max="100"
+				step="5"
+				bind:value={rewriteThreshold}
+				class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-blue-600"
+			/>
+		</div>
+	{/if}
 
 	{#if inputMode === 'file'}
 		<label for="file" class="text-[0.95rem] font-semibold">Upload document (.txt, .md, .pdf)</label>
@@ -146,39 +215,39 @@
 			class="w-full rounded-xl border border-slate-300 bg-white p-2 text-slate-900"
 		/>
 	{:else}
-		<label for="requirements" class="text-[0.95rem] font-semibold"
-			>Paste requirements (one per line)</label
-		>
+		<label for={textFieldName} class="text-[0.95rem] font-semibold">{textLabel}</label>
 		<textarea
-			id="requirements"
-			name="requirements"
+			id={textFieldName}
+			name={textFieldName}
 			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-			placeholder="1. The system shall authenticate users via username and password.
-2. The system shall log all failed login attempts.
-3. The system should handle errors efficiently."
+			placeholder={textPlaceholder}
 		></textarea>
 	{/if}
 
 	<div class="flex flex-wrap items-center gap-3">
 		<button
 			type="submit"
-			disabled={phase === 'analyzing'}
+			disabled={phase === 'busy'}
 			class="cursor-pointer rounded-xl border-0 bg-linear-to-br from-blue-700 to-teal-700 px-4 py-2 text-[0.95rem] font-semibold text-white disabled:cursor-wait disabled:opacity-75"
 		>
-			{phase === 'analyzing' ? 'Analyzing...' : 'Analyze All'}
+			{phase === 'busy' ? (operation === 'analyze' ? 'Analyzing...' : 'Generating...') : submitLabel}
 		</button>
 		<span
 			class="text-sm text-slate-700"
-			class:text-blue-700={phase === 'analyzing'}
+			class:text-blue-700={phase === 'busy'}
 			class:text-teal-700={phase === 'result'}
 			class:text-red-700={phase === 'error'}
 		>
 			{#if phase === 'idle'}
 				Ready
-			{:else if phase === 'analyzing'}
-				Analyzing requirements... This may take a while.
+			{:else if phase === 'busy'}
+				{busyLabel}
 			{:else if phase === 'result'}
-				Analysis complete — {results.length} requirements analyzed
+				{#if operation === 'analyze'}
+					Analysis complete — {results.length} requirements analyzed
+				{:else}
+					Generation complete — {generatedRequirements.length} requirements derived
+				{/if}
 			{:else}
 				Please resolve the issue and retry
 			{/if}
@@ -192,7 +261,7 @@
 	{/if}
 </form>
 
-{#if results.length > 0}
+{#if operation === 'analyze' && results.length > 0}
 	<!-- View Mode Toggle -->
 	<div class="mt-8 flex items-center justify-between">
 		<h2 class="text-lg font-semibold text-slate-800">Analysis Insights</h2>
@@ -418,4 +487,41 @@
 			</section>
 		{/if}
 	{/if}
+{/if}
+
+{#if operation === 'generate' && generatedRequirements.length > 0}
+	<section
+		class="mt-4 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+	>
+		<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+			<h2 class="m-0 text-lg font-semibold">
+				Generated requirements ({generatedRequirements.length})
+			</h2>
+			<button
+				type="button"
+				onclick={copyAll}
+				class="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+			>
+				Copy all
+			</button>
+		</div>
+
+		<ol class="m-0 grid gap-2 pl-0">
+			{#each generatedRequirements as req (req.id)}
+				<li class="grid gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 list-none">
+					<div class="flex flex-wrap items-baseline gap-2">
+						<span class="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"
+							>{req.id}</span
+						>
+						<p class="m-0 leading-relaxed text-slate-900">{req.text}</p>
+					</div>
+					{#if req.rationale}
+						<p class="m-0 text-sm text-slate-600">
+							<span class="font-semibold">Rationale:</span> {req.rationale}
+						</p>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	</section>
 {/if}

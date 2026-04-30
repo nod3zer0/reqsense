@@ -15,3 +15,9 @@ export type BatchItem = {
 	requirement: string;
 	result: AnalysisResult;
 };
+
+export type GeneratedRequirement = {
+	id: string;
+	text: string;
+	rationale: string;
+};

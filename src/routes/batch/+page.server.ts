@@ -8,43 +8,16 @@ import {
 	parseJsonLike,
 	type AnalysisResult
 } from '$lib/server/ai';
+import { ANALYZE_PROMPT, GENERATE_PROMPT, withThreshold } from '$lib/server/prompts';
+import type { GeneratedRequirement } from '$lib/types';
 
 type BatchItem = {
 	requirement: string;
 	result: AnalysisResult;
 };
 
-const BATCH_SYSTEM_PROMPT = `You are a professional Requirements Engineer. You will receive a document that contains software requirements.
-
-Your task:
-1. Identify ALL individual requirements in the document.
-2. For each requirement, analyze it for Ambiguity, Consistency, and Traceability based on IEEE 29148 standards.
-3. Return a JSON object with a "requirements" array. Each element must have:
-   - "requirement" (string): the original requirement text
-   - "score" (number 0-100): overall quality score
-   - "ambiguities" (array of objects): identified ambiguity issues. Each object must have:
-     - "issue" (string): the identified ambiguity issue
-     - "suggestion" (string): a concrete suggestion on how to fix the ambiguity to make it a better requirement.
-   - "consistency" (string): consistency feedback
-   - "traceability" (string): traceability feedback
-   - "rewriteSuggestion" (string, optional): if the score is below 80, provide a fully rewritten version of the requirement that addresses all identified issues and follows best practices.
-
-Return ONLY valid JSON. Example format:
-{
-  "requirements": [
-    {
-      "requirement": "The system shall...",
-      "score": 75,
-      "ambiguities": [
-        { "issue": "vague term 'efficiently'", "suggestion": "Specify exact performance metrics, e.g., 'within 2 seconds'." }
-      ],
-      "consistency": "feedback",
-      "traceability": "feedback"
-    }
-  ]
-}`;
-
-const REQUEST_TIMEOUT_MS = 120_000;
+const ANALYZE_TIMEOUT_MS = 120_000;
+const GENERATE_TIMEOUT_MS = 120_000;
 
 const extractTextFromFile = async (file: File): Promise<string> => {
 	if (file.name.endsWith('.pdf')) {
@@ -62,25 +35,40 @@ const extractTextFromFile = async (file: File): Promise<string> => {
 	return await file.text();
 };
 
-const batch: Action = async ({ request, fetch: fetchFn }) => {
-	const formData = await request.formData();
+const collectInputText = async (formData: FormData, textFieldName: string): Promise<string> => {
 	const file = formData.get('file') as File | null;
-	const textInput = String(formData.get('requirements') ?? '').trim();
-
-	let rawText = '';
+	const textInput = String(formData.get(textFieldName) ?? '').trim();
 
 	if (file && file.size > 0) {
-		try {
-			rawText = await extractTextFromFile(file);
-		} catch (err) {
-			console.error('[batch] file parse error', err);
-			return fail(400, {
-				error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
-			});
-		}
-	} else if (textInput) {
-		rawText = textInput;
-	} else {
+		return await extractTextFromFile(file);
+	}
+	return textInput;
+};
+
+const normalizeGenerated = (value: unknown, index: number): GeneratedRequirement => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const fallbackId = `FR-${String(index + 1).padStart(2, '0')}`;
+	return {
+		id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim() : fallbackId,
+		text: typeof obj.text === 'string' ? obj.text.trim() : 'Unknown requirement',
+		rationale: typeof obj.rationale === 'string' ? obj.rationale.trim() : ''
+	};
+};
+
+const analyze: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/analyze] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
 		return fail(400, { error: 'Please upload a file or paste requirements text.' });
 	}
 
@@ -94,23 +82,22 @@ const batch: Action = async ({ request, fetch: fetchFn }) => {
 	}
 
 	const threshold = Number(formData.get('threshold') ?? config.rewriteThreshold);
-	const dynamicSystemPrompt = BATCH_SYSTEM_PROMPT.replace('below 65', `below ${threshold}`);
 
 	const result = await callChatCompletion({
 		fetchFn,
 		config,
-		systemPrompt: dynamicSystemPrompt,
+		systemPrompt: withThreshold(ANALYZE_PROMPT, threshold),
 		userContent: rawText,
-		timeoutMs: REQUEST_TIMEOUT_MS
+		timeoutMs: ANALYZE_TIMEOUT_MS
 	});
 
 	if (!result.ok) {
 		if (result.kind === 'timeout') {
 			return fail(504, {
-				error: `Analysis timed out after ${Math.round(REQUEST_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+				error: `Analysis timed out after ${Math.round(ANALYZE_TIMEOUT_MS / 1000)}s. Try a shorter document.`
 			});
 		}
-		console.error('[batch] upstream error', {
+		console.error('[batch/analyze] upstream error', {
 			status: result.status,
 			bodyPreview: result.bodyPreview
 		});
@@ -141,6 +128,7 @@ const batch: Action = async ({ request, fetch: fetchFn }) => {
 
 	return {
 		success: true,
+		operation: 'analyze' as const,
 		results,
 		aggregateScore,
 		totalRequirements: results.length,
@@ -148,6 +136,77 @@ const batch: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const generate: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'input');
+	} catch (err) {
+		console.error('[batch/generate] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste stakeholder input.' });
+	}
+
+	if (rawText.length < 20) {
+		return fail(400, {
+			error: 'Input is too short to generate meaningful requirements.'
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: GENERATE_PROMPT,
+		userContent: rawText,
+		timeoutMs: GENERATE_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Generation timed out after ${Math.round(GENERATE_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		console.error('[batch/generate] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawRequirements = Array.isArray(parsed.requirements) ? parsed.requirements : [];
+
+	if (rawRequirements.length === 0) {
+		return fail(400, {
+			error: 'The AI could not derive any requirements from the provided document.'
+		});
+	}
+
+	const requirements: GeneratedRequirement[] = rawRequirements.map((item, i) =>
+		normalizeGenerated(item, i)
+	);
+
+	return {
+		success: true,
+		operation: 'generate' as const,
+		requirements
+	};
+};
+
 export const actions = {
-	batch
+	analyze,
+	generate
 } satisfies Actions;
