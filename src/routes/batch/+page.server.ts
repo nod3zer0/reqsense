@@ -15,7 +15,8 @@ import {
 	EARS_PROMPT,
 	GENERATE_PROMPT,
 	TESTCASES_PROMPT,
-	MOSCOW_PROMPT
+	MOSCOW_PROMPT,
+	ESTIMATION_PROMPT
 } from '$lib/server/prompts';
 import type {
 	Classification,
@@ -24,7 +25,8 @@ import type {
 	TestCaseSet,
 	ContradictionPair,
 	MoscowPrioritization,
-	MoscowPriority
+	MoscowPriority,
+	EffortEstimation
 } from '$lib/types';
 
 type BatchItem = {
@@ -39,6 +41,7 @@ const CLASSIFY_TIMEOUT_MS = 120_000;
 const EARS_TIMEOUT_MS = 120_000;
 const CONTRADICTIONS_TIMEOUT_MS = 120_000;
 const MOSCOW_TIMEOUT_MS = 120_000;
+const ESTIMATION_TIMEOUT_MS = 120_000;
 
 const normalizeClassification = (value: unknown): Classification => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -154,6 +157,18 @@ const normalizeMoscow = (value: unknown): MoscowPrioritization => {
 	return {
 		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
 		priority,
+		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
+	};
+};
+
+const normalizeEstimation = (value: unknown): EffortEstimation => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawPoints = typeof obj.storyPoints === 'number' ? obj.storyPoints : 5;
+	const validPoints = [1, 2, 3, 5, 8, 13, 21];
+	const storyPoints = validPoints.includes(rawPoints) ? rawPoints : 5;
+	return {
+		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		storyPoints,
 		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
 	};
 };
@@ -647,6 +662,69 @@ const moscow: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const estimation: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/estimation] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste requirements text.' });
+	}
+
+	if (rawText.length < 10) {
+		return fail(400, { error: 'The provided input is too short to contain requirements.' });
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: ESTIMATION_PROMPT,
+		userContent: rawText,
+		timeoutMs: ESTIMATION_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Effort estimation timed out after ${Math.round(ESTIMATION_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
+		console.error('[batch/estimation] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawEstimations = Array.isArray(parsed.estimations) ? parsed.estimations : [];
+
+	const estimations: EffortEstimation[] = rawEstimations.map(normalizeEstimation);
+
+	return {
+		success: true,
+		operation: 'estimation' as const,
+		estimation: estimations
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
@@ -654,5 +732,6 @@ export const actions = {
 	classify,
 	ears,
 	contradictions,
-	moscow
+	moscow,
+	estimation
 } satisfies Actions;

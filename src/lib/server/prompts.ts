@@ -282,3 +282,31 @@ Return ONLY valid JSON in this exact shape:
     }
   ]
 }`;
+
+export const ESTIMATION_PROMPT = `You are a professional Requirements Engineer and Agile Estimator.
+
+\${REQUIREMENT_DEFINITION}
+
+Your task:
+1. Identify ALL individual requirements in the input that match the definition above.
+2. For each requirement, estimate the implementation effort using the Fibonacci scale for story points: 1, 2, 3, 5, 8, 13, 21.
+   - 1-3 points: Simple, straightforward, well-understood tasks.
+   - 5-8 points: Medium complexity, some unknowns, might take a few days to implement.
+   - 13-21 points: High complexity, many unknowns, significant effort required (might need breaking down).
+3. Provide a clear justification for your chosen estimate, mentioning factors like complexity, uncertainty, and risk.
+
+Return ONLY valid JSON in this exact shape:
+{
+  "estimations": [
+    {
+      "requirement": "The system shall authenticate users via username and password.",
+      "storyPoints": 5,
+      "justification": "Standard authentication flow, but requires secure password hashing, session management, and database integration, leading to medium complexity."
+    },
+    {
+      "requirement": "The system shall display a list of active users.",
+      "storyPoints": 2,
+      "justification": "Simple database query and UI listing, very low complexity and risk."
+    }
+  ]
+}`;

@@ -11,6 +11,7 @@
 	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
 	import MoscowTable from '$lib/components/MoscowTable.svelte';
+	import EstimationTable from '$lib/components/EstimationTable.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
 	import { exportEARSToJSON, exportEARSToMarkdown, exportToJSON, exportToMarkdown } from '$lib/export';
@@ -23,7 +24,8 @@
 		Operation,
 		TestCaseSet,
 		ContradictionPair,
-		MoscowPrioritization
+		MoscowPrioritization,
+		EffortEstimation
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -48,6 +50,8 @@
 		contradictions?: ContradictionPair[];
 		// moscow
 		moscow?: MoscowPrioritization[];
+		// estimation
+		estimation?: EffortEstimation[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -67,6 +71,7 @@
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
 	let contradictions = $derived(actionPayload?.contradictions ?? []);
 	let moscow = $derived(actionPayload?.moscow ?? []);
+	let estimation = $derived(actionPayload?.estimation ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -135,7 +140,9 @@
 							? 'Detect Contradictions'
 							: operation === 'moscow'
 								? 'Prioritize (MoSCoW)'
-								: 'Classify All'
+								: operation === 'estimation'
+									? 'Estimate Effort'
+									: 'Classify All'
 	);
 	let busyButtonLabel = $derived(
 		operation === 'analyze'
@@ -148,7 +155,9 @@
 						? 'Analyzing...'
 						: operation === 'moscow'
 							? 'Prioritizing...'
-							: 'Generating...'
+							: operation === 'estimation'
+								? 'Estimating...'
+								: 'Generating...'
 	);
 	let busyStatus = $derived(
 		operation === 'analyze'
@@ -163,7 +172,9 @@
 							? 'Scanning for logical conflicts... This may take a while.'
 							: operation === 'moscow'
 								? 'Assigning priority categories... This may take a while.'
-								: 'Classifying requirements... This may take a while.'
+								: operation === 'estimation'
+									? 'Calculating story points... This may take a while.'
+									: 'Classifying requirements... This may take a while.'
 	);
 	let resultStatus = $derived(
 		operation === 'analyze'
@@ -178,7 +189,9 @@
 							? (contradictions.length > 0 ? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}` : 'No contradictions found')
 							: operation === 'moscow'
 								? `Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`
-								: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
+								: operation === 'estimation'
+									? `Estimated ${estimation.length} requirement${estimation.length === 1 ? '' : 's'} (${estimation.reduce((a: number, b: EffortEstimation) => a + b.storyPoints, 0)} total points)`
+									: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
 	);
 	let formAction = $derived(
 		operation === 'analyze'
@@ -193,7 +206,9 @@
 							? '?/contradictions'
 							: operation === 'moscow'
 								? '?/moscow'
-								: '?/classify'
+								: operation === 'estimation'
+									? '?/estimation'
+									: '?/classify'
 	);
 </script>
 
@@ -476,5 +491,11 @@
 {#if operation === 'moscow' && phase === 'result'}
 	<div class="mt-4">
 		<MoscowTable items={moscow} />
+	</div>
+{/if}
+
+{#if operation === 'estimation' && phase === 'result'}
+	<div class="mt-4">
+		<EstimationTable items={estimation} />
 	</div>
 {/if}

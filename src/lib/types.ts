@@ -48,7 +48,7 @@ export type ContradictionPair = {
 	explanation: string;
 };
 
-export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears' | 'contradictions' | 'moscow';
+export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears' | 'contradictions' | 'moscow' | 'estimation';
 
 export type RequirementClass = 'FR' | 'NFR';
 
@@ -65,5 +65,11 @@ export type MoscowPriority = 'Must' | 'Should' | 'Could' | 'Won\'t';
 export type MoscowPrioritization = {
 	requirement: string;
 	priority: MoscowPriority;
+	justification: string;
+};
+
+export type EffortEstimation = {
+	requirement: string;
+	storyPoints: number;
 	justification: string;
 };

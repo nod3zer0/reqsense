@@ -10,7 +10,8 @@
 		{ id: 'classify', label: 'Classify (FR / NFR)' },
 		{ id: 'ears', label: 'EARS Compliance' },
 		{ id: 'contradictions', label: 'Contradictions' },
-		{ id: 'moscow', label: 'MoSCoW Prioritization' }
+		{ id: 'moscow', label: 'MoSCoW Prioritization' },
+		{ id: 'estimation', label: 'Effort Estimation' }
 	];
 </script>
 

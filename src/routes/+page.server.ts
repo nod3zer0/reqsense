@@ -12,14 +12,19 @@ import {
 	EARS_PROMPT,
 	GENERATE_PROMPT,
 	TESTCASES_PROMPT,
-	CONTRADICTIONS_PROMPT
+	CONTRADICTIONS_PROMPT,
+	MOSCOW_PROMPT,
+	ESTIMATION_PROMPT
 } from '$lib/server/prompts';
 import type {
 	Classification,
 	EARSAnalysis,
 	GeneratedRequirement,
 	TestCaseSet,
-	ContradictionPair
+	ContradictionPair,
+	MoscowPrioritization,
+	MoscowPriority,
+	EffortEstimation
 } from '$lib/types';
 
 const ANALYZE_TIMEOUT_MS = 45_000;
@@ -28,6 +33,8 @@ const TESTCASES_TIMEOUT_MS = 90_000;
 const CLASSIFY_TIMEOUT_MS = 90_000;
 const EARS_TIMEOUT_MS = 90_000;
 const CONTRADICTIONS_TIMEOUT_MS = 90_000;
+const MOSCOW_TIMEOUT_MS = 90_000;
+const ESTIMATION_TIMEOUT_MS = 90_000;
 
 const normalizeClassification = (value: unknown): Classification => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
@@ -106,6 +113,30 @@ const normalizeContradiction = (value: unknown): ContradictionPair => {
 		requirement1: typeof obj.requirement1 === 'string' ? obj.requirement1.trim() : 'Unknown requirement',
 		requirement2: typeof obj.requirement2 === 'string' ? obj.requirement2.trim() : 'Unknown requirement',
 		explanation: typeof obj.explanation === 'string' ? obj.explanation.trim() : 'Unknown explanation'
+	};
+};
+
+const normalizeMoscow = (value: unknown): MoscowPrioritization => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawPriority = typeof obj.priority === 'string' ? obj.priority.trim() : '';
+	const validPriorities = ['Must', 'Should', 'Could', 'Won\'t'];
+	const priority = validPriorities.includes(rawPriority) ? (rawPriority as MoscowPriority) : 'Won\'t';
+	return {
+		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		priority,
+		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
+	};
+};
+
+const normalizeEstimation = (value: unknown): EffortEstimation => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawPoints = typeof obj.storyPoints === 'number' ? obj.storyPoints : 5;
+	const validPoints = [1, 2, 3, 5, 8, 13, 21];
+	const storyPoints = validPoints.includes(rawPoints) ? rawPoints : 5;
+	return {
+		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		storyPoints,
+		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
 	};
 };
 
@@ -518,11 +549,135 @@ const contradictions: Action = async ({ request, fetch }) => {
 	};
 };
 
+const moscow: Action = async ({ request, fetch }) => {
+	const formData = await request.formData();
+	const requirement = String(formData.get('requirement') ?? '').trim();
+
+	if (!requirement) {
+		return fail(400, {
+			error: 'Please provide requirement text before running MoSCoW prioritization.',
+			requirement
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, {
+			error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.',
+			requirement
+		});
+	}
+
+	const result = await callChatCompletion({
+		fetchFn: fetch,
+		config,
+		systemPrompt: MOSCOW_PROMPT,
+		userContent: requirement,
+		timeoutMs: MOSCOW_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `MoSCoW prioritization timed out after ${Math.round(MOSCOW_TIMEOUT_MS / 1000)}s.`,
+				requirement
+			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
+		console.error('[moscow] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, {
+			error: `Analyzer endpoint failed with ${result.status}.`,
+			requirement
+		});
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawPrioritization = Array.isArray(parsed.prioritization) ? parsed.prioritization : [];
+
+	const prioritization: MoscowPrioritization[] = rawPrioritization.map(normalizeMoscow);
+
+	return {
+		success: true,
+		operation: 'moscow' as const,
+		requirement,
+		moscow: prioritization
+	};
+};
+
+const estimation: Action = async ({ request, fetch }) => {
+	const formData = await request.formData();
+	const requirement = String(formData.get('requirement') ?? '').trim();
+
+	if (!requirement) {
+		return fail(400, {
+			error: 'Please provide requirement text before running estimation.',
+			requirement
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, {
+			error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.',
+			requirement
+		});
+	}
+
+	const result = await callChatCompletion({
+		fetchFn: fetch,
+		config,
+		systemPrompt: ESTIMATION_PROMPT,
+		userContent: requirement,
+		timeoutMs: ESTIMATION_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Effort estimation timed out after ${Math.round(ESTIMATION_TIMEOUT_MS / 1000)}s.`,
+				requirement
+			});
+		}
+		if (result.kind === 'length') {
+			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+		}
+		console.error('[estimation] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, {
+			error: `Analyzer endpoint failed with ${result.status}.`,
+			requirement
+		});
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawEstimations = Array.isArray(parsed.estimations) ? parsed.estimations : [];
+
+	const estimations: EffortEstimation[] = rawEstimations.map(normalizeEstimation);
+
+	return {
+		success: true,
+		operation: 'estimation' as const,
+		requirement,
+		estimation: estimations
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
 	testcases,
 	classify,
 	ears,
-	contradictions
+	contradictions,
+	moscow,
+	estimation
 } satisfies Actions;
