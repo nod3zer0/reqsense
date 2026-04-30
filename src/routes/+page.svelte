@@ -2,19 +2,26 @@
 	import { applyAction, enhance } from '$app/forms';
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
+	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
 	import OperationTabs from '$lib/components/OperationTabs.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
-	import type { AnalysisResult, GeneratedRequirement, Operation, TestCaseSet } from '$lib/types';
+	import type {
+		AnalysisResult,
+		Classification,
+		GeneratedRequirement,
+		Operation,
+		TestCaseSet
+	} from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
 		error?: string;
 		operation?: Operation;
-		// analyze + testcases
+		// analyze + testcases + classify
 		requirement?: string;
 		result?: AnalysisResult;
 		// generate
@@ -22,6 +29,8 @@
 		requirements?: GeneratedRequirement[];
 		// testcases
 		testCaseSets?: TestCaseSet[];
+		// classify
+		classifications?: Classification[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -37,6 +46,7 @@
 	let analyzeResult = $derived(actionPayload?.result ?? null);
 	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
+	let classifications = $derived(actionPayload?.classifications ?? []);
 	let score = $derived(Math.max(0, Math.min(100, analyzeResult?.score ?? 0)));
 
 	$effect(() => {
@@ -209,7 +219,7 @@
 			<GeneratedRequirementsList requirements={generatedRequirements} />
 		</div>
 	{/if}
-{:else}
+{:else if operation === 'testcases'}
 	<form
 		method="POST"
 		action="?/testcases"
@@ -252,6 +262,51 @@
 	{#if testCaseSets.length > 0}
 		<div class="mt-4">
 			<TestCaseSets sets={testCaseSets} />
+		</div>
+	{/if}
+{:else}
+	<form
+		method="POST"
+		action="?/classify"
+		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
+		use:enhance={({ cancel }) => {
+			if (!requirement.trim()) {
+				phase = 'error';
+				cancel();
+				return;
+			}
+
+			phase = 'busy';
+			form = null;
+
+			return async ({ result }) => {
+				await applyAction(result);
+			};
+		}}
+	>
+		<label for="requirement" class="text-[0.95rem] font-semibold">Software requirement text</label>
+		<textarea
+			id="requirement"
+			name="requirement"
+			bind:value={requirement}
+			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+			placeholder="Example: The system shall respond to user requests within 2 seconds."
+			required
+		></textarea>
+
+		<FormFooter
+			{phase}
+			submitLabel="Classify"
+			busyLabel="Classifying..."
+			statusBusy="Classifying requirement(s)..."
+			statusResult={`Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`}
+			error={actionPayload?.error}
+		/>
+	</form>
+
+	{#if classifications.length > 0}
+		<div class="mt-4">
+			<ClassificationTable items={classifications} />
 		</div>
 	{/if}
 {/if}

@@ -6,12 +6,33 @@ import {
 	normalizeResult,
 	parseJsonLike
 } from '$lib/server/ai';
-import { ANALYZE_PROMPT, GENERATE_PROMPT, TESTCASES_PROMPT } from '$lib/server/prompts';
-import type { GeneratedRequirement, TestCaseSet } from '$lib/types';
+import {
+	ANALYZE_PROMPT,
+	CLASSIFY_PROMPT,
+	GENERATE_PROMPT,
+	TESTCASES_PROMPT
+} from '$lib/server/prompts';
+import type { Classification, GeneratedRequirement, TestCaseSet } from '$lib/types';
 
 const ANALYZE_TIMEOUT_MS = 45_000;
 const GENERATE_TIMEOUT_MS = 90_000;
 const TESTCASES_TIMEOUT_MS = 90_000;
+const CLASSIFY_TIMEOUT_MS = 90_000;
+
+const normalizeClassification = (value: unknown): Classification => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawType = typeof obj.type === 'string' ? obj.type.trim().toUpperCase() : '';
+	const type: Classification['type'] = rawType === 'NFR' ? 'NFR' : 'FR';
+	return {
+		sourceId: typeof obj.sourceId === 'string' ? obj.sourceId.trim() : '',
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		type,
+		subcategory:
+			type === 'NFR' && typeof obj.subcategory === 'string' ? obj.subcategory.trim() : '',
+		rationale: typeof obj.rationale === 'string' ? obj.rationale.trim() : ''
+	};
+};
 
 const toStringArray = (value: unknown): string[] =>
 	Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
@@ -247,8 +268,74 @@ const testcases: Action = async ({ request, fetch }) => {
 	};
 };
 
+const classify: Action = async ({ request, fetch }) => {
+	const formData = await request.formData();
+	const requirement = String(formData.get('requirement') ?? '').trim();
+
+	if (!requirement) {
+		return fail(400, {
+			error: 'Please provide requirement text before classifying.',
+			requirement
+		});
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, {
+			error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.',
+			requirement
+		});
+	}
+
+	const result = await callChatCompletion({
+		fetchFn: fetch,
+		config,
+		systemPrompt: CLASSIFY_PROMPT,
+		userContent: requirement,
+		timeoutMs: CLASSIFY_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Classification timed out after ${Math.round(CLASSIFY_TIMEOUT_MS / 1000)}s.`,
+				requirement
+			});
+		}
+		console.error('[classify] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, {
+			error: `Analyzer endpoint failed with ${result.status}.`,
+			requirement
+		});
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawClassifications = Array.isArray(parsed.classifications) ? parsed.classifications : [];
+
+	if (rawClassifications.length === 0) {
+		return fail(400, {
+			error: 'The AI did not return any classification for the provided input.',
+			requirement
+		});
+	}
+
+	const classifications: Classification[] = rawClassifications.map(normalizeClassification);
+
+	return {
+		success: true,
+		operation: 'classify' as const,
+		requirement,
+		classifications
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
-	testcases
+	testcases,
+	classify
 } satisfies Actions;

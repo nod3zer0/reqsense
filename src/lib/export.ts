@@ -1,4 +1,4 @@
-import type { BatchItem, GeneratedRequirement, TestCaseSet } from './types';
+import type { BatchItem, Classification, GeneratedRequirement, TestCaseSet } from './types';
 
 export function downloadFile(content: string, filename: string, contentType: string) {
 	const a = document.createElement('a');
@@ -67,6 +67,29 @@ export function exportGeneratedToMarkdown(requirements: GeneratedRequirement[]) 
 export function exportTestCasesToJSON(sets: TestCaseSet[]) {
 	const data = JSON.stringify(sets, null, 2);
 	downloadFile(data, 'test-cases.json', 'application/json');
+}
+
+export function exportClassificationsToJSON(items: Classification[]) {
+	const data = JSON.stringify(items, null, 2);
+	downloadFile(data, 'classifications.json', 'application/json');
+}
+
+export function exportClassificationsToMarkdown(items: Classification[]) {
+	const frCount = items.filter((c) => c.type === 'FR').length;
+	const nfrCount = items.filter((c) => c.type === 'NFR').length;
+	const noId = items.filter((c) => !c.sourceId).length;
+
+	let md = '# Requirement Classification\n\n';
+	md += `**Total:** ${items.length} (FR: ${frCount}, NFR: ${nfrCount})\n\n`;
+	md += `**Without source ID:** ${noId}\n\n`;
+	md += `| # | Source ID | Type | Subcategory | Requirement | Rationale |\n`;
+	md += `|---|-----------|------|-------------|-------------|-----------|\n`;
+	items.forEach((c, i) => {
+		const safeReq = c.requirement.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+		const safeRat = c.rationale.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+		md += `| ${i + 1} | ${c.sourceId || '—'} | ${c.type} | ${c.subcategory || '—'} | ${safeReq} | ${safeRat} |\n`;
+	});
+	downloadFile(md, 'classifications.md', 'text/markdown');
 }
 
 export function exportTestCasesToMarkdown(sets: TestCaseSet[]) {

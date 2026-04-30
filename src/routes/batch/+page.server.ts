@@ -8,8 +8,13 @@ import {
 	parseJsonLike,
 	type AnalysisResult
 } from '$lib/server/ai';
-import { ANALYZE_PROMPT, GENERATE_PROMPT, TESTCASES_PROMPT } from '$lib/server/prompts';
-import type { GeneratedRequirement, TestCaseSet } from '$lib/types';
+import {
+	ANALYZE_PROMPT,
+	CLASSIFY_PROMPT,
+	GENERATE_PROMPT,
+	TESTCASES_PROMPT
+} from '$lib/server/prompts';
+import type { Classification, GeneratedRequirement, TestCaseSet } from '$lib/types';
 
 type BatchItem = {
 	requirement: string;
@@ -19,6 +24,22 @@ type BatchItem = {
 const ANALYZE_TIMEOUT_MS = 120_000;
 const GENERATE_TIMEOUT_MS = 120_000;
 const TESTCASES_TIMEOUT_MS = 180_000;
+const CLASSIFY_TIMEOUT_MS = 120_000;
+
+const normalizeClassification = (value: unknown): Classification => {
+	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const rawType = typeof obj.type === 'string' ? obj.type.trim().toUpperCase() : '';
+	const type: Classification['type'] = rawType === 'NFR' ? 'NFR' : 'FR';
+	return {
+		sourceId: typeof obj.sourceId === 'string' ? obj.sourceId.trim() : '',
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		type,
+		subcategory:
+			type === 'NFR' && typeof obj.subcategory === 'string' ? obj.subcategory.trim() : '',
+		rationale: typeof obj.rationale === 'string' ? obj.rationale.trim() : ''
+	};
+};
 
 const toStringArray = (value: unknown): string[] =>
 	Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
@@ -293,8 +314,75 @@ const testcases: Action = async ({ request, fetch: fetchFn }) => {
 	};
 };
 
+const classify: Action = async ({ request, fetch: fetchFn }) => {
+	const formData = await request.formData();
+
+	let rawText = '';
+	try {
+		rawText = await collectInputText(formData, 'requirements');
+	} catch (err) {
+		console.error('[batch/classify] file parse error', err);
+		return fail(400, {
+			error: `Failed to parse the uploaded file: ${err instanceof Error ? err.message : String(err)}`
+		});
+	}
+
+	if (!rawText) {
+		return fail(400, { error: 'Please upload a file or paste requirements text.' });
+	}
+
+	if (rawText.length < 10) {
+		return fail(400, { error: 'The provided input is too short to contain requirements.' });
+	}
+
+	const config = getAnalyzerConfig();
+	if (!config) {
+		return fail(500, { error: 'Server is missing CERIT-SC/OpenAI endpoint configuration.' });
+	}
+
+	const result = await callChatCompletion({
+		fetchFn,
+		config,
+		systemPrompt: CLASSIFY_PROMPT,
+		userContent: rawText,
+		timeoutMs: CLASSIFY_TIMEOUT_MS,
+		jsonResponseFormat: true
+	});
+
+	if (!result.ok) {
+		if (result.kind === 'timeout') {
+			return fail(504, {
+				error: `Classification timed out after ${Math.round(CLASSIFY_TIMEOUT_MS / 1000)}s. Try a shorter document.`
+			});
+		}
+		console.error('[batch/classify] upstream error', {
+			status: result.status,
+			bodyPreview: result.bodyPreview
+		});
+		return fail(502, { error: `Analyzer endpoint failed with ${result.status}.` });
+	}
+
+	const parsed = parseJsonLike(result.content) as Record<string, unknown>;
+	const rawClassifications = Array.isArray(parsed.classifications) ? parsed.classifications : [];
+
+	if (rawClassifications.length === 0) {
+		return fail(400, {
+			error: 'The AI did not return any classification for the provided document.'
+		});
+	}
+
+	const classifications: Classification[] = rawClassifications.map(normalizeClassification);
+
+	return {
+		success: true,
+		operation: 'classify' as const,
+		classifications
+	};
+};
+
 export const actions = {
 	analyze,
 	generate,
-	testcases
+	testcases,
+	classify
 } satisfies Actions;

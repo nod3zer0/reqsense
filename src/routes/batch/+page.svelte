@@ -2,6 +2,7 @@
 	import { applyAction, enhance } from '$app/forms';
 	import { SvelteSet } from 'svelte/reactivity';
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
+	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
 	import Dashboard from '$lib/components/Dashboard.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
@@ -11,7 +12,13 @@
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
-	import type { BatchItem, GeneratedRequirement, Operation, TestCaseSet } from '$lib/types';
+	import type {
+		BatchItem,
+		Classification,
+		GeneratedRequirement,
+		Operation,
+		TestCaseSet
+	} from '$lib/types';
 
 	type FormPayload = {
 		success?: boolean;
@@ -27,6 +34,8 @@
 		requirements?: GeneratedRequirement[];
 		// testcases
 		testCaseSets?: TestCaseSet[];
+		// classify
+		classifications?: Classification[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -42,6 +51,7 @@
 	let aggregateScore = $derived(actionPayload?.aggregateScore ?? 0);
 	let generatedRequirements = $derived(actionPayload?.requirements ?? []);
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
+	let classifications = $derived(actionPayload?.classifications ?? []);
 
 	let sortBy = $state<'index' | 'score'>('index');
 	let sortAsc = $state(true);
@@ -102,25 +112,43 @@
 			? 'Analyze All'
 			: operation === 'generate'
 				? 'Generate Requirements'
-				: 'Generate Test Cases'
+				: operation === 'testcases'
+					? 'Generate Test Cases'
+					: 'Classify All'
 	);
-	let busyButtonLabel = $derived(operation === 'analyze' ? 'Analyzing...' : 'Generating...');
+	let busyButtonLabel = $derived(
+		operation === 'analyze'
+			? 'Analyzing...'
+			: operation === 'classify'
+				? 'Classifying...'
+				: 'Generating...'
+	);
 	let busyStatus = $derived(
 		operation === 'analyze'
 			? 'Analyzing requirements... This may take a while.'
 			: operation === 'generate'
 				? 'Generating formal requirements... This may take a while.'
-				: 'Generating Gherkin scenarios... This may take a while.'
+				: operation === 'testcases'
+					? 'Generating Gherkin scenarios... This may take a while.'
+					: 'Classifying requirements... This may take a while.'
 	);
 	let resultStatus = $derived(
 		operation === 'analyze'
 			? `Analysis complete — ${results.length} requirements analyzed`
 			: operation === 'generate'
 				? `Generation complete — ${generatedRequirements.length} requirements derived`
-				: `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
+				: operation === 'testcases'
+					? `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
+					: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
 	);
 	let formAction = $derived(
-		operation === 'analyze' ? '?/analyze' : operation === 'generate' ? '?/generate' : '?/testcases'
+		operation === 'analyze'
+			? '?/analyze'
+			: operation === 'generate'
+				? '?/generate'
+				: operation === 'testcases'
+					? '?/testcases'
+					: '?/classify'
 	);
 </script>
 
@@ -379,5 +407,11 @@
 {#if operation === 'testcases' && testCaseSets.length > 0}
 	<div class="mt-4">
 		<TestCaseSets sets={testCaseSets} />
+	</div>
+{/if}
+
+{#if operation === 'classify' && classifications.length > 0}
+	<div class="mt-4">
+		<ClassificationTable items={classifications} />
 	</div>
 {/if}

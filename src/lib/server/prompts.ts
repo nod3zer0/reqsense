@@ -23,10 +23,20 @@ Do NOT treat the following as separate requirements:
 - Individual cells of prioritization or quality-attribute matrices that ONLY contain ratings/labels (e.g. "Critical", "Very important") with no requirement text — only the rated attributes are requirements when paired with descriptive text or an ID.
 - Examples, illustrations, or hypothetical scenarios used inside a requirement to clarify it.
 - Section headings, table-of-contents entries, change-log entries.
-- Pseudocode bullet points UNLESS the surrounding section explicitly frames them as requirements.
+- Pseudocode, function signatures, method/API definitions, or any list of operations that appear as bullets/sub-items under a single parent statement (e.g. "The X service shall provide the following functions:" followed by Func1, Func2, ...). The PARENT statement is ONE requirement; the bullet-list items are part of that single requirement, NOT separate requirements. Apply this rule even if the parent uses "shall" / "must" — a list of functions enumerated under one umbrella is still one requirement.
 - Repeated mentions of the same requirement in different sections (count once).
 
-When an item has an ID prefix, ALWAYS include it. When in doubt about a borderline item without an ID, include it only if it reads as a system commitment.`;
+When an item has an ID prefix, ALWAYS include it. When in doubt about a borderline item without an ID, include it only if it reads as a system commitment.
+
+Compound requirements rule (CRITICAL):
+A requirement that mentions multiple capabilities, subsystems, services, or conditions joined by "and", "or", "as well as", or commas counts as exactly ONE requirement — NOT one per item. Examples that are still ONE requirement each:
+- "Essential services like Platoon, TLC, TM, Map, Logging, and Simulation must integrate flawlessly." → 1 (one integration requirement, not 6)
+- "Testing Ecosystem and Testing Platform should not have any illegal operations happening." → 1 (one constraint on two subsystems, not 2)
+- "The testing ecosystem must integrate data from various services and consolidate it." → 1 (one compound capability)
+- "The mobile application must support both Android and iOS." → 1 (one platform-support requirement)
+- "The SimulationService shall provide the following functions: 1. GenerateVirtualScenario(...) 2. InitializeTrafficSignals(...) 3. ..." → 1 (provide-this-function-set requirement, NOT one per function — the list is part of the single parent requirement)
+
+Never split an ID-prefixed entry into multiple output rows. Never expand a function-list / API-list / operation-list under a single parent statement into separate entries. The total number of identified requirements MUST equal the number of distinct ID-prefixed entries plus any standalone "shall/must" sentences in dedicated requirements sections.`;
 
 export const ANALYZE_PROMPT = `You are a professional Requirements Engineer. You will receive either a single software requirement or a document containing multiple requirements.
 
@@ -88,6 +98,51 @@ Return ONLY valid JSON in this exact shape:
       "id": "FR-01",
       "text": "The system shall ...",
       "rationale": "Derived from '...' in the input."
+    }
+  ]
+}`;
+
+export const CLASSIFY_PROMPT = `You are a professional Requirements Engineer. You will receive either a single software requirement or a document containing multiple requirements.
+
+${REQUIREMENT_DEFINITION}
+
+Your task:
+1. Identify EVERY requirement that matches the definition above — do NOT skip any matching requirement, do NOT summarise, do NOT pick "representative" ones. Coverage MUST be 100% of the requirements that fit the definition. But do NOT inflate the count by treating prose, matrix cells, decision-table rows, examples, or section headings as requirements. Treat each ID-prefixed entry as exactly ONE requirement even if its text mentions several capabilities — do not split a single requirement into multiple entries.
+2. Classify each requirement as either:
+   - "FR" (Functional Requirement) — describes a behaviour, capability, or function the system performs (what the system does).
+   - "NFR" (Non-Functional Requirement) — describes a quality attribute, constraint, or how the system behaves (how well it does it).
+3. For NFRs, assign a "subcategory" using the ISO/IEC 25010 (a.k.a. ISO 9126) quality model:
+   - "Performance" / "Efficiency" — speed, throughput, response time, resource utilisation
+   - "Security" — authentication, authorisation, encryption, integrity, non-repudiation
+   - "Usability" — UI accessibility, learnability, understandability, localisation
+   - "Reliability" — availability, fault tolerance, recoverability, maturity
+   - "Maintainability" — modularity, testability, modifiability, analysability
+   - "Portability" — installability, replaceability, adaptability, co-existence
+   - "Compatibility" — interoperability with other systems
+   - "Compliance" — conformance to standards, regulations, certifications
+4. For FRs, set "subcategory" to the empty string "".
+5. Provide a short "rationale" explaining the classification (one sentence).
+
+6. Source ID tracking:
+   - If the requirement has an explicit ID prefix in the source (e.g. "FR-1", "GR2", "DR3", "PR4", "D5", "M6", "NFR-7"), put that EXACT ID into the "sourceId" field.
+   - If the requirement appears as plain text without an ID, set "sourceId" to "".
+
+Return ONLY valid JSON in this exact shape:
+{
+  "classifications": [
+    {
+      "sourceId": "FR-1",
+      "requirement": "The system shall authenticate users via username and password.",
+      "type": "FR",
+      "subcategory": "",
+      "rationale": "Describes a concrete behaviour the system performs (login flow)."
+    },
+    {
+      "sourceId": "M3",
+      "requirement": "The system shall respond to user requests within 2 seconds.",
+      "type": "NFR",
+      "subcategory": "Performance",
+      "rationale": "Imposes a quantitative response-time constraint, a quality attribute."
     }
   ]
 }`;

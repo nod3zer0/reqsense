@@ -34,4 +34,14 @@ export type TestCaseSet = {
 	scenarios: GherkinScenario[];
 };
 
-export type Operation = 'analyze' | 'generate' | 'testcases';
+export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify';
+
+export type RequirementClass = 'FR' | 'NFR';
+
+export type Classification = {
+	requirement: string;
+	type: RequirementClass;
+	subcategory: string;
+	rationale: string;
+	sourceId: string;
+};

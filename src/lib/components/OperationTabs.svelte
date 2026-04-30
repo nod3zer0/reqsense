@@ -6,7 +6,8 @@
 	const tabs: { id: Operation; label: string }[] = [
 		{ id: 'analyze', label: 'Analyze quality' },
 		{ id: 'generate', label: 'Generate requirements' },
-		{ id: 'testcases', label: 'Generate test cases' }
+		{ id: 'testcases', label: 'Generate test cases' },
+		{ id: 'classify', label: 'Classify (FR / NFR)' }
 	];
 </script>
 
