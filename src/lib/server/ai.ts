@@ -98,18 +98,11 @@ export type ChatCompletionResult =
 	| { ok: false; kind: 'timeout' }
 	| { ok: false; kind: 'length' };
 
-export const callChatCompletion = async (
+const attemptChatCompletion = async (
 	opts: ChatCompletionOptions
 ): Promise<ChatCompletionResult> => {
-	const {
-		fetchFn,
-		config,
-		systemPrompt,
-		userContent,
-		timeoutMs,
-		jsonResponseFormat,
-		maxTokens
-	} = opts;
+	const { fetchFn, config, systemPrompt, userContent, timeoutMs, jsonResponseFormat, maxTokens } =
+		opts;
 	const targetEndpoint = resolveChatCompletionsEndpoint(config.endpoint);
 
 	const controller = new AbortController();
@@ -169,4 +162,24 @@ export const callChatCompletion = async (
 	} finally {
 		clearTimeout(timeout);
 	}
+};
+
+const isTransientFailure = (result: ChatCompletionResult): boolean => {
+	if (result.ok) return false;
+	if (result.kind === 'timeout') return true;
+	if (result.kind === 'upstream' && result.status >= 500) return true;
+	return false;
+};
+
+export const callChatCompletion = async (
+	opts: ChatCompletionOptions
+): Promise<ChatCompletionResult> => {
+	const first = await attemptChatCompletion(opts);
+	if (!isTransientFailure(first)) return first;
+
+	console.warn('[ai] transient failure, retrying once', {
+		kind: first.ok ? 'ok' : first.kind,
+		status: !first.ok && first.kind === 'upstream' ? first.status : undefined
+	});
+	return await attemptChatCompletion(opts);
 };

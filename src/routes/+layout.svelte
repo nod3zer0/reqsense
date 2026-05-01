@@ -14,7 +14,9 @@
 <div
 	class="grid min-h-dvh grid-rows-[auto_1fr] bg-[radial-gradient(circle_at_top_left,#f8fbff,#eef4ff_42%,#e8edf7_100%)] text-slate-900"
 >
-	<header class="flex items-center justify-between border-b border-slate-200 bg-white/80 px-6 py-4 backdrop-blur-sm">
+	<header
+		class="flex items-center justify-between border-b border-slate-200 bg-white/80 px-6 py-4 backdrop-blur-sm"
+	>
 		<div class="flex items-center gap-3">
 			<div
 				class="h-3.5 w-3.5 rounded-full bg-linear-to-br from-blue-600 to-teal-500 ring-4 ring-blue-100"

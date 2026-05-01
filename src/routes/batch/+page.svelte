@@ -14,7 +14,7 @@
 	import EstimationTable from '$lib/components/EstimationTable.svelte';
 	import TestCaseSets from '$lib/components/TestCaseSets.svelte';
 	import ThresholdSlider from '$lib/components/ThresholdSlider.svelte';
-	import { exportEARSToJSON, exportEARSToMarkdown, exportToJSON, exportToMarkdown } from '$lib/export';
+	import { exportToJSON, exportToMarkdown } from '$lib/export';
 
 	import type {
 		BatchItem,
@@ -37,7 +37,6 @@
 		aggregateScore?: number;
 		totalRequirements?: number;
 		totalAmbiguities?: number;
-		errors?: string[];
 		// generate
 		requirements?: GeneratedRequirement[];
 		// testcases
@@ -186,7 +185,9 @@
 					: operation === 'ears'
 						? `EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`
 						: operation === 'contradictions'
-							? (contradictions.length > 0 ? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}` : 'No contradictions found')
+							? contradictions.length > 0
+								? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}`
+								: 'No contradictions found'
 							: operation === 'moscow'
 								? `Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`
 								: operation === 'estimation'
@@ -444,17 +445,6 @@
 				</table>
 			</div>
 		</section>
-
-		{#if actionPayload?.errors}
-			<section class="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4">
-				<h2 class="mb-2 text-base font-semibold text-red-800">Errors during analysis</h2>
-				<ul class="m-0 pl-4">
-					{#each actionPayload.errors as err, i (i)}
-						<li class="text-sm text-red-700">{err}</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
 	{/if}
 {/if}
 

@@ -130,9 +130,9 @@ const normalizeEARS = (value: unknown): EARSAnalysis => {
 	return {
 		requirement:
 			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
-		pattern: (validPatterns.includes(pattern as any)
-			? pattern
-			: 'Invalid') as EARSAnalysis['pattern'],
+		pattern: validPatterns.includes(pattern as EARSAnalysis['pattern'])
+			? (pattern as EARSAnalysis['pattern'])
+			: 'Invalid',
 		isCompliant: typeof obj.isCompliant === 'boolean' ? obj.isCompliant : false,
 		feedback: typeof obj.feedback === 'string' ? obj.feedback.trim() : '',
 		suggestedRewrite:
@@ -143,21 +143,28 @@ const normalizeEARS = (value: unknown): EARSAnalysis => {
 const normalizeContradiction = (value: unknown): ContradictionPair => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
 	return {
-		requirement1: typeof obj.requirement1 === 'string' ? obj.requirement1.trim() : 'Unknown requirement',
-		requirement2: typeof obj.requirement2 === 'string' ? obj.requirement2.trim() : 'Unknown requirement',
-		explanation: typeof obj.explanation === 'string' ? obj.explanation.trim() : 'Unknown explanation'
+		requirement1:
+			typeof obj.requirement1 === 'string' ? obj.requirement1.trim() : 'Unknown requirement',
+		requirement2:
+			typeof obj.requirement2 === 'string' ? obj.requirement2.trim() : 'Unknown requirement',
+		explanation:
+			typeof obj.explanation === 'string' ? obj.explanation.trim() : 'Unknown explanation'
 	};
 };
 
 const normalizeMoscow = (value: unknown): MoscowPrioritization => {
 	const obj = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-	const rawPriority = typeof obj.priority === 'string' ? obj.priority.trim() : 'Won\'t';
-	const validPriorities = ['Must', 'Should', 'Could', 'Won\'t'];
-	const priority = validPriorities.includes(rawPriority) ? (rawPriority as MoscowPriority) : 'Won\'t';
+	const rawPriority = typeof obj.priority === 'string' ? obj.priority.trim() : "Won't";
+	const validPriorities = ['Must', 'Should', 'Could', "Won't"];
+	const priority = validPriorities.includes(rawPriority)
+		? (rawPriority as MoscowPriority)
+		: "Won't";
 	return {
-		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
 		priority,
-		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
+		justification:
+			typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
 	};
 };
 
@@ -167,9 +174,11 @@ const normalizeEstimation = (value: unknown): EffortEstimation => {
 	const validPoints = [1, 2, 3, 5, 8, 13, 21];
 	const storyPoints = validPoints.includes(rawPoints) ? rawPoints : 5;
 	return {
-		requirement: typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
+		requirement:
+			typeof obj.requirement === 'string' ? obj.requirement.trim() : 'Unknown requirement',
 		storyPoints,
-		justification: typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
+		justification:
+			typeof obj.justification === 'string' ? obj.justification.trim() : 'Unknown justification'
 	};
 };
 
@@ -214,7 +223,10 @@ const analyze: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/analyze] upstream error', {
 			status: result.status,
@@ -299,7 +311,10 @@ const generate: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/generate] upstream error', {
 			status: result.status,
@@ -371,7 +386,10 @@ const testcases: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/testcases] upstream error', {
 			status: result.status,
@@ -440,7 +458,10 @@ const classify: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/classify] upstream error', {
 			status: result.status,
@@ -509,7 +530,10 @@ const ears: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/ears] upstream error', {
 			status: result.status,
@@ -578,7 +602,10 @@ const contradictions: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/contradictions] upstream error', {
 			status: result.status,
@@ -641,7 +668,10 @@ const moscow: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/moscow] upstream error', {
 			status: result.status,
@@ -704,7 +734,10 @@ const estimation: Action = async ({ request, fetch: fetchFn }) => {
 			});
 		}
 		if (result.kind === 'length') {
-			return fail(413, { error: 'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.' });
+			return fail(413, {
+				error:
+					'The document is too large and caused the AI to exceed its output length limit. Please split the document into smaller parts and try again.'
+			});
 		}
 		console.error('[batch/estimation] upstream error', {
 			status: result.status,

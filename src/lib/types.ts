@@ -36,7 +36,14 @@ export type TestCaseSet = {
 
 export type EARSAnalysis = {
 	requirement: string;
-	pattern: 'Ubiquitous' | 'Event-driven' | 'Unwanted' | 'State-driven' | 'Optional' | 'Complex' | 'Invalid';
+	pattern:
+		| 'Ubiquitous'
+		| 'Event-driven'
+		| 'Unwanted'
+		| 'State-driven'
+		| 'Optional'
+		| 'Complex'
+		| 'Invalid';
 	isCompliant: boolean;
 	feedback: string;
 	suggestedRewrite?: string;
@@ -48,7 +55,15 @@ export type ContradictionPair = {
 	explanation: string;
 };
 
-export type Operation = 'analyze' | 'generate' | 'testcases' | 'classify' | 'ears' | 'contradictions' | 'moscow' | 'estimation';
+export type Operation =
+	| 'analyze'
+	| 'generate'
+	| 'testcases'
+	| 'classify'
+	| 'ears'
+	| 'contradictions'
+	| 'moscow'
+	| 'estimation';
 
 export type RequirementClass = 'FR' | 'NFR';
 
@@ -60,7 +75,7 @@ export type Classification = {
 	sourceId: string;
 };
 
-export type MoscowPriority = 'Must' | 'Should' | 'Could' | 'Won\'t';
+export type MoscowPriority = 'Must' | 'Should' | 'Could' | "Won't";
 
 export type MoscowPrioritization = {
 	requirement: string;

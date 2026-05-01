@@ -3,9 +3,6 @@
 	import { exportToJSON, exportToMarkdown } from '$lib/export';
 	import AnalysisDetail from '$lib/components/AnalysisDetail.svelte';
 	import ClassificationTable from '$lib/components/ClassificationTable.svelte';
-	import ContradictionsTable from '$lib/components/ContradictionsTable.svelte';
-	import MoscowTable from '$lib/components/MoscowTable.svelte';
-	import EstimationTable from '$lib/components/EstimationTable.svelte';
 	import EARSTable from '$lib/components/EARSTable.svelte';
 	import FormFooter from '$lib/components/FormFooter.svelte';
 	import GeneratedRequirementsList from '$lib/components/GeneratedRequirementsList.svelte';
@@ -19,10 +16,7 @@
 		EARSAnalysis,
 		GeneratedRequirement,
 		Operation,
-		TestCaseSet,
-		ContradictionPair,
-		MoscowPrioritization,
-		EffortEstimation
+		TestCaseSet
 	} from '$lib/types';
 
 	type FormPayload = {
@@ -41,12 +35,6 @@
 		classifications?: Classification[];
 		// ears
 		earsAnalysis?: EARSAnalysis[];
-		// contradictions
-		contradictions?: ContradictionPair[];
-		// moscow
-		moscow?: MoscowPrioritization[];
-		// estimation
-		estimation?: EffortEstimation[];
 	};
 
 	let { form } = $props<{ form?: FormPayload }>();
@@ -64,9 +52,6 @@
 	let testCaseSets = $derived(actionPayload?.testCaseSets ?? []);
 	let classifications = $derived(actionPayload?.classifications ?? []);
 	let earsAnalysis = $derived(actionPayload?.earsAnalysis ?? []);
-	let contradictions = $derived(actionPayload?.contradictions ?? []);
-	let moscow = $derived(actionPayload?.moscow ?? []);
-	let estimation = $derived(actionPayload?.estimation ?? []);
 	let score = $derived(Math.max(0, Math.min(100, analyzeResult?.score ?? 0)));
 
 	$effect(() => {
@@ -99,6 +84,7 @@
 
 <OperationTabs
 	value={operation}
+	available={['analyze', 'generate', 'testcases', 'classify', 'ears']}
 	onChange={(op) => {
 		operation = op;
 		form = null;
@@ -374,149 +360,6 @@
 	{#if earsAnalysis.length > 0}
 		<div class="mt-4">
 			<EARSTable items={earsAnalysis} />
-		</div>
-	{/if}
-{:else if operation === 'contradictions'}
-	<form
-		method="POST"
-		action="?/contradictions"
-		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
-		use:enhance={({ cancel }) => {
-			if (!requirement.trim()) {
-				phase = 'error';
-				cancel();
-				return;
-			}
-
-			phase = 'busy';
-			form = null;
-
-			return async ({ result }) => {
-				await applyAction(result);
-			};
-		}}
-	>
-		<label for="requirement" class="text-[0.95rem] font-semibold"
-			>Software requirement(s) text</label
-		>
-		<textarea
-			id="requirement"
-			name="requirement"
-			bind:value={requirement}
-			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-			placeholder="Example: The system shall process transactions immediately. The system shall batch process transactions overnight."
-			required
-		></textarea>
-
-		<FormFooter
-			{phase}
-			submitLabel="Detect Contradictions"
-			busyLabel="Analyzing..."
-			statusBusy="Scanning for logical conflicts..."
-			statusResult={contradictions.length > 0
-				? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}`
-				: 'No contradictions found'}
-			error={actionPayload?.error}
-		/>
-	</form>
-
-	{#if phase === 'result'}
-		<div class="mt-4">
-			<ContradictionsTable items={contradictions} />
-		</div>
-	{/if}
-{:else if operation === 'moscow'}
-	<form
-		method="POST"
-		action="?/moscow"
-		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
-		use:enhance={({ cancel }) => {
-			if (!requirement.trim()) {
-				phase = 'error';
-				cancel();
-				return;
-			}
-
-			phase = 'busy';
-			form = null;
-
-			return async ({ result }) => {
-				await applyAction(result);
-			};
-		}}
-	>
-		<label for="requirement" class="text-[0.95rem] font-semibold"
-			>Software requirement(s) text</label
-		>
-		<textarea
-			id="requirement"
-			name="requirement"
-			bind:value={requirement}
-			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-			placeholder="Example: The system shall accept a set of requirements as input for prioritization."
-			required
-		></textarea>
-
-		<FormFooter
-			{phase}
-			submitLabel="Prioritize (MoSCoW)"
-			busyLabel="Prioritizing..."
-			statusBusy="Assigning priority categories..."
-			statusResult={`Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`}
-			error={actionPayload?.error}
-		/>
-	</form>
-
-	{#if phase === 'result'}
-		<div class="mt-4">
-			<MoscowTable items={moscow} />
-		</div>
-	{/if}
-{:else}
-	<form
-		method="POST"
-		action="?/estimation"
-		class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
-		use:enhance={({ cancel }) => {
-			if (!requirement.trim()) {
-				phase = 'error';
-				cancel();
-				return;
-			}
-
-			phase = 'busy';
-			form = null;
-
-			return async ({ result }) => {
-				await applyAction(result);
-			};
-		}}
-	>
-		<label for="requirement" class="text-[0.95rem] font-semibold"
-			>Software requirement(s) text</label
-		>
-		<textarea
-			id="requirement"
-			name="requirement"
-			bind:value={requirement}
-			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-			placeholder="Example: The system shall accept a set of requirements as input for effort estimation."
-			required
-		></textarea>
-
-		<FormFooter
-			{phase}
-			submitLabel="Estimate Effort"
-			busyLabel="Estimating..."
-			statusBusy="Calculating story points..."
-			statusResult={`Estimated ${estimation.length} requirement${estimation.length === 1 ? '' : 's'} (${estimation.reduce((a: number, b: EffortEstimation) => a + b.storyPoints, 0)} total points)`}
-			error={actionPayload?.error}
-		/>
-	</form>
-
-	{#if phase === 'result'}
-		<div class="mt-4">
-			<EstimationTable items={estimation} />
 		</div>
 	{/if}
 {/if}

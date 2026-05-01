@@ -26,8 +26,7 @@
 		</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			<div class="flex gap-2 text-sm">
-				<span class="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-800"
-					>FR: {frCount}</span
+				<span class="rounded-md bg-blue-100 px-2 py-0.5 font-bold text-blue-800">FR: {frCount}</span
 				>
 				<span class="rounded-md bg-purple-100 px-2 py-0.5 font-bold text-purple-800"
 					>NFR: {nfrCount}</span

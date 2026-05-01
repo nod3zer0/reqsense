@@ -193,7 +193,6 @@ Return ONLY valid JSON in this exact shape (note: ONE happy-path AND ONE failure
   ]
 }`;
 
-
 export const EARS_PROMPT = `You are a professional Requirements Engineer specializing in the EARS (Easy Approach to Requirements Syntax) notation.
 
 ${REQUIREMENT_DEFINITION}
@@ -235,7 +234,7 @@ Return ONLY valid JSON in this exact shape:
 
 export const CONTRADICTIONS_PROMPT = `You are a professional Requirements Engineer specializing in requirements conflict and contradiction detection.
 
-\${REQUIREMENT_DEFINITION}
+${REQUIREMENT_DEFINITION}
 
 Your task:
 1. Identify ALL individual requirements in the input that match the definition above.
@@ -256,7 +255,7 @@ Return ONLY valid JSON in this exact shape:
 
 export const MOSCOW_PROMPT = `You are a professional Requirements Engineer specializing in requirements prioritization using the MoSCoW method.
 
-\${REQUIREMENT_DEFINITION}
+${REQUIREMENT_DEFINITION}
 
 Your task:
 1. Identify ALL individual requirements in the input that match the definition above.
@@ -285,7 +284,7 @@ Return ONLY valid JSON in this exact shape:
 
 export const ESTIMATION_PROMPT = `You are a professional Requirements Engineer and Agile Estimator.
 
-\${REQUIREMENT_DEFINITION}
+${REQUIREMENT_DEFINITION}
 
 Your task:
 1. Identify ALL individual requirements in the input that match the definition above.

@@ -216,9 +216,7 @@
 				</div>
 			{:else}
 				{#each lowScorers as item, i (i)}
-					<div
-						class="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3"
-					>
+					<div class="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3">
 						<div
 							class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-red-100 text-sm font-bold text-red-700"
 						>
@@ -232,7 +230,8 @@
 								{item.requirement}
 							</p>
 							<p class="m-0 mt-1 text-xs text-slate-500">
-								{item.result.ambiguities.length} ambiguity issue{item.result.ambiguities.length === 1
+								{item.result.ambiguities.length} ambiguity issue{item.result.ambiguities.length ===
+								1
 									? ''
 									: 's'}
 							</p>

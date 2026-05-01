@@ -1,91 +1,60 @@
-# AI-based Software Requirements Engineering Platform
+# ReqSense AI — Software Requirements Engineering Platform
 
-SvelteKit 5 app for analyzing software requirements against IEEE 29148-style quality criteria:
+SvelteKit 5 application that uses an LLM (CERIT-SC / OpenAI-compatible) to assist with software requirements engineering tasks across the IEEE 29148 lifecycle.
 
-- Ambiguity
-- Consistency
-- Traceability
+## What it does
 
-The frontend submits requirement text to a server action, which calls an OpenAI-compatible backend (for example CERIT-SC) and returns structured analysis.
+Eight operations available over either a single requirement (typed text) or a batch (uploaded document or pasted multi-line text):
+
+- **Analyze** — quality score + ambiguity / consistency / traceability detection
+- **Generate** — derive formal IEEE 29148 requirements from informal stakeholder input
+- **Test cases** — Gherkin (Given/When/Then) scenarios, happy path + failure
+- **Classify** — FR vs NFR with ISO/IEC 25010 subcategories
+- **EARS check** — detect EARS notation pattern + suggest reformulation
+- **Contradictions** — surface logical conflicts between requirements (batch only)
+- **MoSCoW** — prioritize as Must / Should / Could / Won't (batch only)
+- **Estimation** — Fibonacci story points 1, 2, 3, 5, 8, 13, 21 (batch only)
+
+The three batch-only operations are inherently comparative — they need a set of requirements to be meaningful.
 
 ## Run locally
 
 1. Install dependencies:
 
-	 ```bash
-	 npm install
-	 ```
+   ```bash
+   npm install
+   ```
 
 2. Configure environment variables (see "Connect to AI backend" below).
 
-3. Start development server:
+3. Start dev server:
 
-	 ```bash
-	 npm run dev
-	 ```
+   ```bash
+   npm run dev
+   ```
 
 4. Open the local URL shown in terminal (usually http://localhost:5173).
 
-## Useful scripts
-
-- `npm run dev` — start dev server
-- `npm run build` — production build
-- `npm run preview` — preview production build
-- `npm run check` — Svelte type checks
-- `npm run lint` — lint + format checks
-- `npm run test` — run tests
-
-## Project structure (what is where)
-
-- [src/routes/+layout.svelte](src/routes/+layout.svelte)
-	App shell (navigation/header + page container).
-
-- [src/routes/+page.svelte](src/routes/+page.svelte)
-	Main analyzer dashboard UI (textarea, analyze button, loading/result states).
-
-- [src/routes/+page.server.ts](src/routes/+page.server.ts)
-	Server action `analyze` that calls AI endpoint and normalizes JSON response.
-
-- [src/app.css](src/app.css)
-	Tailwind CSS import.
-
-- [vite.config.ts](vite.config.ts)
-	Vite config with SvelteKit + Tailwind plugin.
-
 ## Connect to AI backend
 
-The server action expects an OpenAI-compatible Chat Completions endpoint.
+The server actions expect an OpenAI-compatible Chat Completions endpoint.
 
 Supported env vars (checked in this order):
 
 - Endpoint: `CERIT_SC_API_URL` or `OPENAI_API_URL`
 - API key: `CERIT_SC_API_KEY` or `OPENAI_API_KEY`
 - Model (optional): `CERIT_SC_MODEL` or `OPENAI_MODEL` (fallback: `gpt-4o-mini`)
-- System prompt (optional): `CERIT_SC_SYSTEM_PROMPT`
 
-Create a local `.env.local` file in project root (git-ignored):
+Create a local `.env` (gitignored):
 
 ```env
 CERIT_SC_API_URL=https://your-openai-compatible-endpoint/v1/chat/completions
 CERIT_SC_API_KEY=your_secret_key
-CERIT_SC_MODEL=gpt-4o-mini
-CERIT_SC_SYSTEM_PROMPT=You are a professional Requirements Engineer...
+CERIT_SC_MODEL=qwen3.5
 ```
 
-Tracked template (safe to commit): [.env.example](.env.example)
+Tracked template (safe to commit): [.env.example](.env.example).
 
-### Expected backend behavior
+## Project context
 
-The server sends:
-
-- a fixed system prompt requiring IEEE-style analysis
-- the user requirement text as the user message
-
-The backend should return JSON with:
-
-- `score` (0-100)
-- `ambiguities` (string array)
-- `consistency` (string)
-- `traceability` (string)
-
-If your provider wraps JSON in markdown code fences, the server already handles it.
+University project for **PV258 Software Requirements Engineering** at Masaryk University, Spring 2026.

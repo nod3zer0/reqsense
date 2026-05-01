@@ -62,7 +62,8 @@
 				</div>
 				{#if req.rationale}
 					<p class="m-0 text-sm text-slate-600">
-						<span class="font-semibold">Rationale:</span> {req.rationale}
+						<span class="font-semibold">Rationale:</span>
+						{req.rationale}
 					</p>
 				{/if}
 			</li>
