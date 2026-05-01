@@ -117,100 +117,118 @@
 		}
 	});
 
-	let textPlaceholder = $derived(
-		operation === 'generate'
-			? 'We need users to be able to log in with email and password. The dashboard should show a list of recent orders. Customers should be able to export their order history as a PDF...'
-			: '1. The system shall authenticate users via username and password.\n2. The system shall log all failed login attempts.\n3. The system should handle errors efficiently.'
-	);
-	let textLabel = $derived(
-		operation === 'generate' ? 'Paste stakeholder input' : 'Paste requirements (one per line)'
-	);
-	let textFieldName = $derived(operation === 'generate' ? 'input' : 'requirements');
-	let submitLabel = $derived(
-		operation === 'analyze'
-			? 'Analyze All'
-			: operation === 'generate'
-				? 'Generate Requirements'
-				: operation === 'testcases'
-					? 'Generate Test Cases'
-					: operation === 'ears'
-						? 'Check EARS Compliance'
-						: operation === 'contradictions'
-							? 'Detect Contradictions'
-							: operation === 'moscow'
-								? 'Prioritize (MoSCoW)'
-								: operation === 'estimation'
-									? 'Estimate Effort'
-									: 'Classify All'
-	);
-	let busyButtonLabel = $derived(
-		operation === 'analyze'
-			? 'Analyzing...'
-			: operation === 'classify'
-				? 'Classifying...'
-				: operation === 'ears'
-					? 'Checking...'
-					: operation === 'contradictions'
-						? 'Analyzing...'
-						: operation === 'moscow'
-							? 'Prioritizing...'
-							: operation === 'estimation'
-								? 'Estimating...'
-								: 'Generating...'
-	);
-	let busyStatus = $derived(
-		operation === 'analyze'
-			? 'Analyzing requirements... This may take a while.'
-			: operation === 'generate'
-				? 'Generating formal requirements... This may take a while.'
-				: operation === 'testcases'
-					? 'Generating Gherkin scenarios... This may take a while.'
-					: operation === 'ears'
-						? 'Checking EARS notation compliance... This may take a while.'
-						: operation === 'contradictions'
-							? 'Scanning for logical conflicts... This may take a while.'
-							: operation === 'moscow'
-								? 'Assigning priority categories... This may take a while.'
-								: operation === 'estimation'
-									? 'Calculating story points... This may take a while.'
-									: 'Classifying requirements... This may take a while.'
-	);
-	let resultStatus = $derived(
-		operation === 'analyze'
-			? `Analysis complete — ${results.length} requirements analyzed`
-			: operation === 'generate'
-				? `Generation complete — ${generatedRequirements.length} requirements derived`
-				: operation === 'testcases'
-					? `Generated test cases for ${testCaseSets.length} requirement${testCaseSets.length === 1 ? '' : 's'}`
-					: operation === 'ears'
-						? `EARS check complete — ${earsAnalysis.length} requirement${earsAnalysis.length === 1 ? '' : 's'} analyzed`
-						: operation === 'contradictions'
-							? contradictions.length > 0
-								? `Detected ${contradictions.length} contradiction${contradictions.length === 1 ? '' : 's'}`
-								: 'No contradictions found'
-							: operation === 'moscow'
-								? `Prioritized ${moscow.length} requirement${moscow.length === 1 ? '' : 's'}`
-								: operation === 'estimation'
-									? `Estimated ${estimation.length} requirement${estimation.length === 1 ? '' : 's'} (${estimation.reduce((a: number, b: EffortEstimation) => a + b.storyPoints, 0)} total points)`
-									: `Classification complete — ${classifications.length} requirement${classifications.length === 1 ? '' : 's'}`
-	);
-	let formAction = $derived(
-		operation === 'analyze'
-			? '?/analyze'
-			: operation === 'generate'
-				? '?/generate'
-				: operation === 'testcases'
-					? '?/testcases'
-					: operation === 'ears'
-						? '?/ears'
-						: operation === 'contradictions'
-							? '?/contradictions'
-							: operation === 'moscow'
-								? '?/moscow'
-								: operation === 'estimation'
-									? '?/estimation'
-									: '?/classify'
-	);
+	type OperationMeta = {
+		formAction: string;
+		submitLabel: string;
+		busyLabel: string;
+		busyStatus: string;
+		textLabel: string;
+		textPlaceholder: string;
+		textFieldName: string;
+		formatResult: () => string;
+	};
+
+	const REQUIREMENTS_PLACEHOLDER =
+		'1. The system shall authenticate users via username and password.\n2. The system shall log all failed login attempts.\n3. The system should handle errors efficiently.';
+	const REQUIREMENTS_LABEL = 'Paste requirements (one per line)';
+	const REQUIREMENTS_FIELD = 'requirements';
+	const plural = (n: number) => (n === 1 ? '' : 's');
+
+	const OPERATION_META: Record<Operation, OperationMeta> = {
+		analyze: {
+			formAction: '?/analyze',
+			submitLabel: 'Analyze All',
+			busyLabel: 'Analyzing...',
+			busyStatus: 'Analyzing requirements... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () => `Analysis complete — ${results.length} requirements analyzed`
+		},
+		generate: {
+			formAction: '?/generate',
+			submitLabel: 'Generate Requirements',
+			busyLabel: 'Generating...',
+			busyStatus: 'Generating formal requirements... This may take a while.',
+			textLabel: 'Paste stakeholder input',
+			textPlaceholder:
+				'We need users to be able to log in with email and password. The dashboard should show a list of recent orders. Customers should be able to export their order history as a PDF...',
+			textFieldName: 'input',
+			formatResult: () =>
+				`Generation complete — ${generatedRequirements.length} requirements derived`
+		},
+		testcases: {
+			formAction: '?/testcases',
+			submitLabel: 'Generate Test Cases',
+			busyLabel: 'Generating...',
+			busyStatus: 'Generating Gherkin scenarios... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () =>
+				`Generated test cases for ${testCaseSets.length} requirement${plural(testCaseSets.length)}`
+		},
+		classify: {
+			formAction: '?/classify',
+			submitLabel: 'Classify All',
+			busyLabel: 'Classifying...',
+			busyStatus: 'Classifying requirements... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () =>
+				`Classification complete — ${classifications.length} requirement${plural(classifications.length)}`
+		},
+		ears: {
+			formAction: '?/ears',
+			submitLabel: 'Check EARS Compliance',
+			busyLabel: 'Checking...',
+			busyStatus: 'Checking EARS notation compliance... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () =>
+				`EARS check complete — ${earsAnalysis.length} requirement${plural(earsAnalysis.length)} analyzed`
+		},
+		contradictions: {
+			formAction: '?/contradictions',
+			submitLabel: 'Detect Contradictions',
+			busyLabel: 'Analyzing...',
+			busyStatus: 'Scanning for logical conflicts... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () =>
+				contradictions.length > 0
+					? `Detected ${contradictions.length} contradiction${plural(contradictions.length)}`
+					: 'No contradictions found'
+		},
+		moscow: {
+			formAction: '?/moscow',
+			submitLabel: 'Prioritize (MoSCoW)',
+			busyLabel: 'Prioritizing...',
+			busyStatus: 'Assigning priority categories... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () => `Prioritized ${moscow.length} requirement${plural(moscow.length)}`
+		},
+		estimation: {
+			formAction: '?/estimation',
+			submitLabel: 'Estimate Effort',
+			busyLabel: 'Estimating...',
+			busyStatus: 'Calculating story points... This may take a while.',
+			textLabel: REQUIREMENTS_LABEL,
+			textPlaceholder: REQUIREMENTS_PLACEHOLDER,
+			textFieldName: REQUIREMENTS_FIELD,
+			formatResult: () => {
+				const total = estimation.reduce((a, b) => a + b.storyPoints, 0);
+				return `Estimated ${estimation.length} requirement${plural(estimation.length)} (${total} total points)`;
+			}
+		}
+	};
+
+	let meta = $derived(OPERATION_META[operation]);
 </script>
 
 <PageHeader
@@ -229,7 +247,7 @@
 
 <form
 	method="POST"
-	action={formAction}
+	action={meta.formAction}
 	enctype="multipart/form-data"
 	class="grid gap-3 rounded-2xl border border-slate-200 bg-white/85 p-4 shadow-[0_12px_40px_-30px_#0f172a]"
 	use:enhance={() => {
@@ -281,21 +299,21 @@
 			class="w-full rounded-xl border border-slate-300 bg-white p-2 text-slate-900"
 		/>
 	{:else}
-		<label for={textFieldName} class="text-[0.95rem] font-semibold">{textLabel}</label>
+		<label for={meta.textFieldName} class="text-[0.95rem] font-semibold">{meta.textLabel}</label>
 		<textarea
-			id={textFieldName}
-			name={textFieldName}
+			id={meta.textFieldName}
+			name={meta.textFieldName}
 			class="box-border min-h-56 w-full resize-y rounded-2xl border border-slate-300 bg-white p-3 leading-relaxed text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-			placeholder={textPlaceholder}
+			placeholder={meta.textPlaceholder}
 		></textarea>
 	{/if}
 
 	<FormFooter
 		{phase}
-		{submitLabel}
-		busyLabel={busyButtonLabel}
-		statusBusy={busyStatus}
-		statusResult={resultStatus}
+		submitLabel={meta.submitLabel}
+		busyLabel={meta.busyLabel}
+		statusBusy={meta.busyStatus}
+		statusResult={meta.formatResult()}
 		error={actionPayload?.error}
 	/>
 </form>
