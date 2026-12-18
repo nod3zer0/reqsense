@@ -43,10 +43,9 @@ committed as [`LICENSE`](../../LICENSE), and `package.json` declares
 The following paths were removed from **every commit** of the public history
 (not merely from `HEAD`) using `git filter-repo`:
 
-- `docs/analysis_results/REMOVED/` — another team's
-  requirement corpus and the analysis produced from it.
-- `docs/analysis_results/REMOVED/` — another team's
-  requirement corpus and the analysis produced from it.
+- two per-team analysis directories under `docs/analysis_results/`
+  (7 files and 4 files) containing another team's requirement corpus and the
+  analysis produced from it.
 - `docs/final-summary-report.pdf` — binary rendering of the report containing
   the removed sections.
 - `docs/statistics.json` — generated statistics derived from the removed
